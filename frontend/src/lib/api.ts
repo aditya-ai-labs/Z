@@ -1,0 +1,443 @@
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
+const TOKEN_KEY = "project-z-access-token";
+
+export type ModuleType = "tutor" | "interview" | "exam";
+export type MessageRole = "user" | "assistant" | "system";
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string | null;
+  target_exam: string | null;
+  created_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  module_type: ModuleType;
+  title: string | null;
+  created_at: string;
+}
+
+export interface ConversationUpdate {
+  title: string;
+}
+
+export interface Citation {
+  chunk_id: string;
+  document_id: string;
+  title: string;
+  subject_tag: string | null;
+  chunk_index: number;
+  similarity: number;
+}
+
+export interface ConversationMessage {
+  id: string;
+  conversation_id: string;
+  parent_id: string | null;
+  role: MessageRole;
+  content: string;
+  citations: Citation[];
+  created_at: string;
+}
+
+export interface SyllabusDocument {
+  id: string;
+  title: string;
+  subject_tag: string | null;
+  created_at: string;
+  chunk_count: number;
+}
+
+export interface RAGSearchResult {
+  chunk_id: string;
+  document_id: string;
+  title: string;
+  subject_tag: string | null;
+  chunk_index: number;
+  chunk_text: string;
+  similarity: number;
+}
+
+export interface TelemetryEvent {
+  message_id: string;
+  scroll_depth_pct: number | null;
+  dwell_time_ms: number | null;
+  followup_clicked: boolean;
+}
+
+export interface ConversationEngagement {
+  conversation_id: string;
+  total_messages_read: number;
+  average_scroll_depth_pct: number | null;
+  total_dwell_time_ms: number;
+  followup_click_rate: number;
+}
+
+export interface TelemetrySummary {
+  total_messages_read: number;
+  average_scroll_depth_pct: number | null;
+  total_dwell_time_ms: number;
+  followup_click_rate: number;
+  conversations: ConversationEngagement[];
+}
+
+export interface AdaptiveRecommendation {
+  id: string;
+  user_id: string;
+  source_message_id: string;
+  suggested_prompt: string;
+  gap_reason: string;
+  is_adopted: boolean;
+  created_at: string;
+}
+
+export interface InterviewStartResponse {
+  conversation_id: string;
+  question: string;
+}
+
+export interface InterviewEvaluation {
+  score: number;
+  feedback: string;
+  next_question: string;
+}
+
+export interface ExamQuestion {
+  id: string;
+  topic: string;
+  question_type: "mcq" | "short_answer";
+  prompt: string;
+  options: string[] | null;
+}
+
+export interface ExamSet {
+  conversation_id: string;
+  questions: ExamQuestion[];
+}
+
+export interface ExamEvaluation {
+  question_id: string;
+  topic: string;
+  score: number;
+  feedback: string;
+}
+
+export interface ExamResult {
+  conversation_id: string;
+  topic_readiness_pct: Record<string, number>;
+  evaluations: ExamEvaluation[];
+}
+
+export interface StreamComplete {
+  user_message_id: string;
+  assistant_message_id: string;
+  citations: Citation[];
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+function setAccessToken(token: string): void {
+  window.localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearAccessToken(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event("project-z-auth-expired"));
+}
+
+function parseErrorMessage(payload: unknown): string {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "detail" in payload
+  ) {
+    const detail = payload.detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      return detail
+        .map((item) =>
+          typeof item === "object" && item !== null && "msg" in item
+            ? String(item.msg)
+            : String(item),
+        )
+        .join("; ");
+    }
+    return JSON.stringify(detail);
+  }
+  return typeof payload === "string" ? payload : "The request failed.";
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  options: { authenticated?: boolean } = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  const bodyIsFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !bodyIsFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (options.authenticated !== false) {
+    const token = getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+  });
+  const contentType = response.headers.get("content-type") ?? "";
+  const payload: unknown = contentType.includes("application/json")
+    ? await response.json()
+    : await response.text();
+
+  if (response.status === 401) clearAccessToken();
+  if (!response.ok) {
+    throw new ApiError(parseErrorMessage(payload), response.status);
+  }
+  return payload as T;
+}
+
+function jsonBody(value: unknown): string {
+  return JSON.stringify(value);
+}
+
+export const api = {
+  auth: {
+    register: (input: {
+      email: string;
+      password: string;
+      full_name?: string;
+      target_exam?: string;
+    }) =>
+      request<User>(
+        "/api/v1/auth/register",
+        { method: "POST", body: jsonBody(input) },
+        { authenticated: false },
+      ),
+    login: async (input: { email: string; password: string }) => {
+      const response = await request<{ access_token: string; token_type: string }>(
+        "/api/v1/auth/login",
+        { method: "POST", body: jsonBody(input) },
+        { authenticated: false },
+      );
+      setAccessToken(response.access_token);
+      return response;
+    },
+    me: () => request<User>("/api/v1/auth/me"),
+  },
+  conversations: {
+    list: () => request<Conversation[]>("/api/v1/chat/conversations"),
+    create: (input: { module_type: ModuleType; title?: string }) =>
+      request<Conversation>("/api/v1/chat/conversations", {
+        method: "POST",
+        body: jsonBody(input),
+      }),
+    update: (conversationId: string, input: ConversationUpdate) =>
+      request<Conversation>(
+        `/api/v1/chat/conversations/${encodeURIComponent(conversationId)}`,
+        { method: "PATCH", body: jsonBody(input) },
+      ),
+    tree: (conversationId: string) =>
+      request<ConversationMessage[]>(
+        `/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/tree`,
+      ),
+  },
+  rag: {
+    upload: (file: File, subjectTag: string, conversationId: string) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("conversation_id", conversationId);
+      if (subjectTag) form.append("subject_tag", subjectTag);
+      return request<SyllabusDocument>(
+        "/api/v1/rag/upload",
+        { method: "POST", body: form },
+      );
+    },
+    documents: (conversationId: string) =>
+      request<SyllabusDocument[]>(
+        `/api/v1/rag/documents?conversation_id=${encodeURIComponent(conversationId)}`,
+      ),
+    removeDocument: (documentId: string) =>
+      request<void>(`/api/v1/rag/documents/${encodeURIComponent(documentId)}`, {
+        method: "DELETE",
+      }),
+    search: (input: {
+      conversation_id: string;
+      query: string;
+      subject_tag?: string;
+      top_k?: number;
+    }) =>
+      request<RAGSearchResult[]>("/api/v1/rag/search", {
+        method: "POST",
+        body: jsonBody(input),
+      }),
+  },
+  telemetry: {
+    events: (
+      events: TelemetryEvent[],
+      options: { keepalive?: boolean } = {},
+    ) =>
+      request<{ accepted: number; flushed: number; queue_size: number }>(
+        "/api/v1/telemetry/events",
+        {
+          method: "POST",
+          body: jsonBody({ events }),
+          keepalive: options.keepalive,
+        },
+      ),
+    flush: (options: { keepalive?: boolean } = {}) =>
+      request<{ flushed: number }>("/api/v1/telemetry/flush", {
+        method: "POST",
+        keepalive: options.keepalive,
+      }),
+    summary: () =>
+      request<TelemetrySummary>("/api/v1/telemetry/summary"),
+  },
+  recommendations: {
+    generate: (conversationId: string, explicitRequest = false) =>
+      request<AdaptiveRecommendation[]>(
+        `/api/v1/recommendations/generate/${encodeURIComponent(conversationId)}`,
+        {
+          method: "POST",
+          body: jsonBody({ explicit_request: explicitRequest }),
+        },
+      ),
+    list: () =>
+      request<AdaptiveRecommendation[]>("/api/v1/recommendations"),
+    adopt: (recommendationId: string) =>
+      request<AdaptiveRecommendation>(
+        `/api/v1/recommendations/${encodeURIComponent(recommendationId)}/adopt`,
+        { method: "PATCH" },
+      ),
+  },
+  prep: {
+    startInterview: (input: { target_role: string; subject_tag: string }) =>
+      request<InterviewStartResponse>("/api/v1/prep/interview/start", {
+        method: "POST",
+        body: jsonBody(input),
+      }),
+    answerInterview: (conversationId: string, answer: string) =>
+      request<InterviewEvaluation>(
+        `/api/v1/prep/interview/${encodeURIComponent(conversationId)}/answer`,
+        { method: "POST", body: jsonBody({ answer }) },
+      ),
+    generateExam: (input: {
+      subject_tag: string;
+      target_exam: string;
+      question_count?: number;
+    }) =>
+      request<ExamSet>("/api/v1/prep/exam/generate", {
+        method: "POST",
+        body: jsonBody(input),
+      }),
+    submitExam: (input: {
+      conversation_id: string;
+      answers: { question_id: string; answer: string }[];
+    }) =>
+      request<ExamResult>("/api/v1/prep/exam/submit", {
+        method: "POST",
+        body: jsonBody(input),
+      }),
+  },
+};
+
+export async function streamChat(
+  conversationId: string,
+  input: { content: string; parent_id?: string | null; subject_tag?: string },
+  onToken: (token: string) => void,
+): Promise<StreamComplete> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const token = getAccessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/stream`,
+    {
+      method: "POST",
+      headers,
+      body: jsonBody(input),
+    },
+  );
+  if (response.status === 401) clearAccessToken();
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => response.statusText);
+    throw new ApiError(parseErrorMessage(payload), response.status);
+  }
+  if (!response.body) {
+    throw new ApiError("The chat stream did not provide a response body.", response.status);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let complete: StreamComplete | null = null;
+  const handleEvent = (block: string) => {
+    let eventName = "message";
+    const data: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) eventName = line.slice(6).trim();
+      if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+    }
+    if (!data.length) return;
+    const payload: unknown = JSON.parse(data.join("\n"));
+    if (eventName === "token") {
+      if (
+        typeof payload === "object" &&
+        payload !== null &&
+        "text" in payload &&
+        typeof payload.text === "string"
+      ) {
+        onToken(payload.text);
+      }
+    } else if (eventName === "done") {
+      complete = payload as StreamComplete;
+    } else if (eventName === "error") {
+      throw new ApiError(parseErrorMessage(payload), response.status);
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      buffer = buffer.replace(/\r\n/g, "\n");
+      let separator = buffer.indexOf("\n\n");
+      while (separator !== -1) {
+        handleEvent(buffer.slice(0, separator));
+        buffer = buffer.slice(separator + 2);
+        separator = buffer.indexOf("\n\n");
+      }
+      if (done) break;
+    }
+    if (buffer.trim()) handleEvent(buffer);
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (!complete) {
+    throw new ApiError("The chat stream ended without a completion event.", response.status);
+  }
+  return complete;
+}
