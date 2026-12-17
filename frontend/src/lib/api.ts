@@ -108,6 +108,50 @@ export interface InterviewEvaluation {
   next_question: string;
 }
 
+export interface InterviewMCQQuestion {
+  id: string;
+  topic: string;
+  prompt: string;
+  options: [string, string, string, string];
+  correct_option?: number | null;
+  rationale?: string | null;
+}
+
+export interface InterviewMCQAnswerInput {
+  question_id: string;
+  selected_option: number;
+  confidence: "low" | "medium" | "high";
+}
+
+export interface InterviewMCQAnswerReview extends InterviewMCQAnswerInput {
+  is_correct: boolean;
+  feedback: string;
+}
+
+export interface InterviewMCQGeneration {
+  id: string;
+  target_role: string;
+  source_filename: string | null;
+  question_count: number;
+  questions: InterviewMCQQuestion[];
+  created_at: string;
+}
+
+export interface InterviewMCQPractice {
+  id: string;
+  source_filename: string | null;
+  target_role: string | null;
+  question_count: number;
+  questions: InterviewMCQQuestion[];
+  answers: InterviewMCQAnswerReview[];
+  score_pct: number | null;
+  grade: string | null;
+  weak_points: string[];
+  focus_areas: string[];
+  created_at: string;
+  completed_at: string | null;
+}
+
 export interface ExamQuestion {
   id: string;
   topic: string;
@@ -203,10 +247,21 @@ async function request<T>(
     if (token) headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+    });
+  } catch (cause) {
+    if (cause instanceof TypeError) {
+      throw new ApiError(
+        `Could not connect to the API at ${API_BASE_URL}. Check that the backend is running and that NEXT_PUBLIC_API_BASE_URL matches its address.`,
+        0,
+      );
+    }
+    throw cause;
+  }
   const contentType = response.headers.get("content-type") ?? "";
   const payload: unknown = contentType.includes("application/json")
     ? await response.json()
@@ -342,6 +397,42 @@ export const api = {
       request<InterviewEvaluation>(
         `/api/v1/prep/interview/${encodeURIComponent(conversationId)}/answer`,
         { method: "POST", body: jsonBody({ answer }) },
+      ),
+    uploadInterviewSource: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return request<{ id: string; source_filename: string }>(
+        "/api/v1/prep/interview/mcq/source",
+        { method: "POST", body: form },
+      );
+    },
+    generateInterviewMCQ: (input: {
+      target_role: string;
+      question_count: number;
+      source_session_id?: string;
+    }) =>
+      request<InterviewMCQGeneration>(
+        "/api/v1/prep/interview/mcq/generate",
+        { method: "POST", body: jsonBody(input) },
+      ),
+    submitInterviewMCQ: (
+      practiceId: string,
+      answers: InterviewMCQAnswerInput[],
+    ) =>
+      request<InterviewMCQPractice>(
+        `/api/v1/prep/interview/mcq/${encodeURIComponent(practiceId)}/submit`,
+        { method: "POST", body: jsonBody({ answers }) },
+      ),
+    interviewMCQHistory: () =>
+      request<InterviewMCQPractice[]>("/api/v1/prep/interview/mcq/history"),
+    interviewMCQPractice: (practiceId: string) =>
+      request<InterviewMCQPractice>(
+        `/api/v1/prep/interview/mcq/${encodeURIComponent(practiceId)}`,
+      ),
+    deleteInterviewMCQPractice: (practiceId: string) =>
+      request<void>(
+        `/api/v1/prep/interview/mcq/${encodeURIComponent(practiceId)}`,
+        { method: "DELETE" },
       ),
     generateExam: (input: {
       subject_tag: string;

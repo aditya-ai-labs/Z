@@ -8,7 +8,8 @@ conversations, mock interviews, exam practice, and learning analytics.
 - Tutor chat with streamed responses, citations, and conversation branches
 - Conversation-specific PDF syllabus uploads and semantic search
 - Generated conversation titles and editable chat titles
-- Interview and exam practice workflows
+- File-grounded MCQ mock interviews with grading, weak-point feedback, and saved history
+- Exam practice workflows and topic readiness
 - Reading telemetry, analytics, and adaptive recommendations
 - JWT-authenticated API with PostgreSQL, pgvector, and Redis
 
@@ -70,11 +71,11 @@ uv sync --project "$root\backend" --link-mode=copy
 docker compose up -d db redis
 Set-Location "$root\backend"
 & "$root\myenv\Scripts\python.exe" -m alembic upgrade head
-& "$root\myenv\Scripts\python.exe" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8011
+& "$root\myenv\Scripts\python.exe" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The backend health check is at `http://127.0.0.1:8011/health`; interactive API
-documentation is at `http://127.0.0.1:8011/docs`.
+The backend health check is at `http://127.0.0.1:8000/health`; interactive API
+documentation is at `http://127.0.0.1:8000/docs`.
 
 ### Terminal 2: start the frontend
 

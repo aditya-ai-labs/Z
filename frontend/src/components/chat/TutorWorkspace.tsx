@@ -49,6 +49,12 @@ const DEFAULT_CONVERSATION_TITLES = new Set([
   "new chat",
   "untitled",
 ]);
+const ACTIVE_TUTOR_CONVERSATION_KEY = "project-z-active-tutor-conversation";
+
+function getStoredConversationId(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(ACTIVE_TUTOR_CONVERSATION_KEY);
+}
 
 function getConversationLabel(conversation: Conversation): string {
   const title = conversation.title?.trim();
@@ -64,7 +70,7 @@ function getConversationLabel(conversation: Conversation): string {
 
 export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(getStoredConversationId);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [messageText, setMessageText] = useState("");
   const [subjectTag, setSubjectTag] = useState("");
@@ -89,11 +95,7 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
   const refreshConversations = useCallback(async () => {
     const result = await api.conversations.list();
     setConversations(result);
-    if (!conversationId) {
-      const firstTutor = result.find((conversation) => conversation.module_type === "tutor");
-      if (firstTutor) setConversationId(firstTutor.id);
-    }
-  }, [conversationId]);
+  }, []);
 
   const refreshSummary = useCallback(async () => {
     try {
@@ -110,8 +112,20 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
       .then((result) => {
         if (!active) return;
         setConversations(result);
-        const firstTutor = result.find((conversation) => conversation.module_type === "tutor");
-        if (firstTutor) setConversationId(firstTutor.id);
+        setConversationId((current) => {
+          const validTutors = result.filter(
+            (conversation) => conversation.module_type === "tutor",
+          );
+          if (current && validTutors.some((conversation) => conversation.id === current)) {
+            return current;
+          }
+          const storedId = getStoredConversationId();
+          return (
+            validTutors.find((conversation) => conversation.id === storedId)?.id ??
+            validTutors[0]?.id ??
+            null
+          );
+        });
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load chats.");
@@ -131,6 +145,14 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
       active = false;
     };
   }, [refreshSummary]);
+
+  useEffect(() => {
+    if (conversationId) {
+      window.localStorage.setItem(ACTIVE_TUTOR_CONVERSATION_KEY, conversationId);
+    } else {
+      window.localStorage.removeItem(ACTIVE_TUTOR_CONVERSATION_KEY);
+    }
+  }, [conversationId]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -177,22 +199,16 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
     async (rawText: string, parentOverride?: string | null) => {
       const content = rawText.trim();
       if (!content || streaming) return;
+      if (!conversationId) {
+        setError("Click New chat to start a conversation before sending a message.");
+        return;
+      }
       setStreaming(true);
       setStreamText("");
       setError(null);
       try {
-        let targetConversationId = conversationId;
-        if (!targetConversationId) {
-          const created = await api.conversations.create({
-            module_type: "tutor",
-            title: "New chat",
-          });
-          targetConversationId = created.id;
-          setConversations((current) => [created, ...current]);
-          setConversationId(created.id);
-        }
         await streamChat(
-          targetConversationId,
+          conversationId,
           {
             content,
             parent_id: parentOverride ?? branchParentId,
@@ -202,7 +218,7 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
         );
         setMessageText("");
         setBranchParentId(null);
-        const updatedMessages = await api.conversations.tree(targetConversationId);
+        const updatedMessages = await api.conversations.tree(conversationId);
         setMessages(updatedMessages);
         const latestAssistant = [...updatedMessages]
           .reverse()
@@ -219,8 +235,8 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
     },
     [
       branchParentId,
-      conversationId,
       refreshConversations,
+      conversationId,
       refreshSummary,
       streaming,
       subjectTag,
@@ -333,23 +349,31 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
                     <Sparkles size={20} />
                   </span>
                   <h3 className="mt-4 text-base font-semibold text-slate-900">
-                    What are you learning today?
+                    {conversationId
+                      ? "What are you learning today?"
+                      : loadingList
+                        ? "Loading your chats…"
+                        : "Choose a chat or start a new one"}
                   </h3>
                   <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Ask a question and Z will ground its explanation in your uploaded syllabus.
+                    {conversationId
+                      ? "Ask a question and Z will ground its explanation in your uploaded syllabus."
+                      : "Your tutor conversations and syllabus files stay available when you switch workspace tabs."}
                   </p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
-                    {STARTER_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => void sendMessage(prompt)}
-                        className="rounded-full border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 hover:border-blue-200 hover:text-blue-700"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
+                  {conversationId && (
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      {STARTER_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => void sendMessage(prompt)}
+                          className="rounded-full border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 hover:border-blue-200 hover:text-blue-700"
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -461,12 +485,12 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
                     : "Ask a question about your syllabus…"
                 }
                 rows={2}
-                disabled={streaming}
+                disabled={streaming || !conversationId}
                 className="max-h-32 min-h-12 flex-1 resize-y border-0 bg-transparent py-2 text-sm leading-6 text-slate-800 outline-none placeholder:text-slate-400"
               />
               <button
                 type="submit"
-                disabled={streaming || !messageText.trim()}
+                disabled={streaming || !conversationId || !messageText.trim()}
                 aria-label="Send message"
                 className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-600 text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
               >

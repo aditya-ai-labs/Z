@@ -1,60 +1,279 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { ArrowRight, BadgeCheck, LoaderCircle, Mic2, RotateCcw } from "lucide-react";
-import { api, type InterviewEvaluation, type InterviewStartResponse } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  BadgeCheck,
+  FileUp,
+  LoaderCircle,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  api,
+  type InterviewMCQAnswerInput,
+  type InterviewMCQGeneration,
+  type InterviewMCQPractice,
+  type InterviewMCQQuestion,
+} from "@/lib/api";
+
+const ACTIVE_INTERVIEW_PRACTICE_KEY = "project-z-active-interview-practice";
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+type Confidence = InterviewMCQAnswerInput["confidence"];
+interface SelectedAnswer {
+  option: number;
+  confidence: Confidence;
+}
+
+function letterGrade(score: number): string {
+  if (score >= 90) return "A";
+  if (score >= 80) return "B";
+  if (score >= 70) return "C";
+  if (score >= 60) return "D";
+  return "F";
+}
+
+function QuestionReview({
+  question,
+  answer,
+}: {
+  question: InterviewMCQQuestion;
+  answer?: InterviewMCQPractice["answers"][number];
+}) {
+  return (
+    <article className="rounded-xl border border-slate-200 p-4">
+      <p className="text-xs font-semibold text-slate-800">{question.topic}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-700">{question.prompt}</p>
+      <div className="mt-3 space-y-2">
+        {question.options.map((option, index) => (
+          <div
+            key={`${question.id}-${index}`}
+            className={`rounded-lg border px-3 py-2.5 text-xs ${
+              question.correct_option === index
+                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                : answer?.selected_option === index
+                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  : "border-slate-100 text-slate-600"
+            }`}
+          >
+            <span className="mr-2 font-bold">{String.fromCharCode(65 + index)}.</span>
+            {option}
+            {question.correct_option === index && (
+              <span className="ml-2 font-semibold">Correct answer</span>
+            )}
+            {answer?.selected_option === index && (
+              <span className="ml-2 font-semibold">Your answer</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {answer && (
+        <p className="mt-3 text-xs leading-5 text-slate-600">
+          {answer.feedback} · Confidence: {answer.confidence}
+        </p>
+      )}
+      {question.rationale && (
+        <p className="mt-2 text-xs leading-5 text-slate-500">{question.rationale}</p>
+      )}
+    </article>
+  );
+}
 
 export function InterviewWorkspace() {
   const [targetRole, setTargetRole] = useState("");
-  const [subjectTag, setSubjectTag] = useState("");
-  const [session, setSession] = useState<InterviewStartResponse | null>(null);
-  const [answer, setAnswer] = useState("");
-  const [evaluation, setEvaluation] = useState<InterviewEvaluation | null>(null);
+  const [questionCount, setQuestionCount] = useState(5);
+  const [sourceFile, setSourceFile] = useState<{ id: string; name: string } | null>(null);
+  const [practice, setPractice] = useState<InterviewMCQGeneration | null>(null);
+  const [answers, setAnswers] = useState<Record<string, SelectedAnswer>>({});
+  const [result, setResult] = useState<InterviewMCQPractice | null>(null);
+  const [history, setHistory] = useState<InterviewMCQPractice[]>([]);
+  const [historyReview, setHistoryReview] = useState<InterviewMCQPractice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [questionNumber, setQuestionNumber] = useState(1);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const start = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
+  const allAnswered = useMemo(
+    () =>
+      !!practice &&
+      practice.questions.every((question) => (answers[question.id]?.option ?? -1) >= 0),
+    [answers, practice],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const storedId = window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+    const historyRequest = api.prep.interviewMCQHistory();
+    const activeRequest = storedId
+      ? api.prep.interviewMCQPractice(storedId)
+      : Promise.resolve(null);
+
+    Promise.all([historyRequest, activeRequest])
+      .then(([saved, current]) => {
+        if (!active) return;
+        setHistory(saved);
+        if (!current) return;
+        if (current.source_filename && !current.completed_at) {
+          setSourceFile({ id: current.id, name: current.source_filename });
+        }
+        if (current.questions.length > 0) {
+          setPractice({
+            id: current.id,
+            target_role: current.target_role ?? "",
+            source_filename: current.source_filename,
+            question_count: current.question_count,
+            questions: current.questions,
+            created_at: current.created_at,
+          });
+        }
+        if (current.completed_at) setResult(current);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        if (storedId) window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+        setError(cause instanceof Error ? cause.message : "Could not load interview practice.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const uploadSource = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = "";
     setError(null);
-    setEvaluation(null);
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError("Interview prep files must be 10 MiB or smaller.");
+      return;
+    }
+
+    setBusy(true);
     try {
-      setSession(
-        await api.prep.startInterview({
-          target_role: targetRole.trim(),
-          subject_tag: subjectTag.trim(),
-        }),
-      );
-      setQuestionNumber(1);
-      setAnswer("");
+      const uploaded = await api.prep.uploadInterviewSource(file);
+      if (sourceFile) await api.prep.deleteInterviewMCQPractice(sourceFile.id);
+      setSourceFile({ id: uploaded.id, name: uploaded.source_filename });
+      setPractice(null);
+      setAnswers({});
+      setResult(null);
+      setHistoryReview(null);
+      window.localStorage.setItem(ACTIVE_INTERVIEW_PRACTICE_KEY, uploaded.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not start the interview.");
+      setError(cause instanceof Error ? cause.message : "Could not upload this prep file.");
     } finally {
       setBusy(false);
     }
   };
 
-  const submitAnswer = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!session || !answer.trim()) return;
+  const removeSource = async () => {
+    if (!sourceFile) return;
     setBusy(true);
     setError(null);
     try {
-      const result = await api.prep.answerInterview(session.conversation_id, answer.trim());
-      setEvaluation(result);
-      setSession({ ...session, question: result.next_question });
-      setQuestionNumber((current) => current + 1);
-      setAnswer("");
+      await api.prep.deleteInterviewMCQPractice(sourceFile.id);
+      setSourceFile(null);
+      setPractice(null);
+      setAnswers({});
+      setResult(null);
+      window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not evaluate this answer.");
+      setError(cause instanceof Error ? cause.message : "Could not remove this prep file.");
     } finally {
       setBusy(false);
     }
   };
+
+  const generate = async () => {
+    if (!targetRole.trim()) return;
+    setBusy(true);
+    setError(null);
+    setHistoryReview(null);
+    setResult(null);
+    try {
+      const generated = await api.prep.generateInterviewMCQ({
+        target_role: targetRole.trim(),
+        question_count: questionCount,
+        source_session_id: sourceFile?.id,
+      });
+      setPractice(generated);
+      setAnswers({});
+      window.localStorage.setItem(ACTIVE_INTERVIEW_PRACTICE_KEY, generated.id);
+      if (generated.source_filename) {
+        setSourceFile({ id: generated.id, name: generated.source_filename });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not generate interview questions.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!practice || !allAnswered) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const submittedAnswers = practice.questions.map((question) => ({
+        question_id: question.id,
+        selected_option: answers[question.id].option,
+        confidence: answers[question.id].confidence,
+      }));
+      const completed = await api.prep.submitInterviewMCQ(practice.id, submittedAnswers);
+      setResult(completed);
+      setSourceFile(null);
+      setHistory((current) => [
+        completed,
+        ...current.filter((item) => item.id !== completed.id),
+      ]);
+      window.localStorage.setItem(ACTIVE_INTERVIEW_PRACTICE_KEY, completed.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not score this interview.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewHistory = async (practiceId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setHistoryReview(await api.prep.interviewMCQPractice(practiceId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not open this saved session.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeHistoryItem = async (practiceId: string) => {
+    setRemovingId(practiceId);
+    setError(null);
+    try {
+      await api.prep.deleteInterviewMCQPractice(practiceId);
+      setHistory((current) => current.filter((item) => item.id !== practiceId));
+      if (historyReview?.id === practiceId) setHistoryReview(null);
+      if (result?.id === practiceId) setResult(null);
+      if (window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY) === practiceId) {
+        window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+        setPractice(null);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete this session.");
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  const activeReview = historyReview ?? result;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <header>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">
           Practice room · 01
@@ -63,159 +282,334 @@ export function InterviewWorkspace() {
           Mock interview
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          Rehearse technical answers with syllabus-grounded questions and adaptive follow-ups.
+          Prepare with file-grounded multiple-choice questions, instant grading, and focused review.
         </p>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-          {!session ? (
-            <form onSubmit={start} className="max-w-xl space-y-5">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">Set the interview context</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Questions are retrieved from the matching uploaded syllabus.
-                </p>
+      {error && (
+        <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error}
+        </p>
+      )}
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(270px,0.7fr)_minmax(0,1.3fr)]">
+        <aside className="space-y-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex items-center gap-2">
+              <FileUp size={17} className="text-blue-600" />
+              <h2 className="text-sm font-semibold text-slate-900">Interview prep file</h2>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              Upload a PDF, TXT, or Markdown resume/notes. When attached, questions are grounded only in this file.
+            </p>
+            {sourceFile ? (
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2">
+                <span className="truncate text-xs font-medium text-blue-900" title={sourceFile.name}>
+                  {sourceFile.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void removeSource()}
+                  disabled={busy}
+                  aria-label={`Remove ${sourceFile.name}`}
+                  title="Remove uploaded prep file"
+                  className="grid size-6 shrink-0 place-items-center rounded-md text-blue-700 hover:bg-blue-100 disabled:opacity-40"
+                >
+                  {busy ? <LoaderCircle size={13} className="animate-spin" /> : <X size={14} />}
+                </button>
               </div>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-700">Target role</span>
+            ) : (
+              <label className="mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-3 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:bg-blue-50/50">
+                <Upload size={14} />
+                Choose prep file
                 <input
-                  required
-                  minLength={2}
-                  maxLength={150}
-                  value={targetRole}
-                  onChange={(event) => setTargetRole(event.target.value)}
-                  placeholder="e.g. Backend engineer"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                  onChange={(event) => void uploadSource(event)}
+                  disabled={busy}
+                  className="sr-only"
                 />
               </label>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-700">Syllabus subject tag</span>
-                <input
-                  required
-                  maxLength={100}
-                  value={subjectTag}
-                  onChange={(event) => setSubjectTag(event.target.value)}
-                  placeholder="Use the tag applied to your syllabus PDF"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
-                />
-              </label>
-              {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-              <button
-                type="submit"
-                disabled={busy || !targetRole.trim() || !subjectTag.trim()}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+            )}
+            {!sourceFile && (
+              <p className="mt-3 text-[11px] leading-5 text-amber-700">
+                No file attached: questions use general role knowledge only and will not search other documents.
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex items-center gap-2">
+              <RefreshCw size={16} className="text-blue-600" />
+              <h2 className="text-sm font-semibold text-slate-900">Build a mock interview</h2>
+            </div>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-700">Target role</span>
+              <input
+                required
+                minLength={2}
+                maxLength={150}
+                value={targetRole}
+                onChange={(event) => setTargetRole(event.target.value)}
+                placeholder="e.g. Backend engineer"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400"
+              />
+            </label>
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-xs font-semibold text-slate-700">Number of questions</span>
+              <select
+                value={questionCount}
+                onChange={(event) => setQuestionCount(Number(event.target.value))}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-400"
               >
-                {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Mic2 size={16} />}
-                Start interview
-              </button>
-            </form>
-          ) : (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between gap-4">
+                {Array.from({ length: 18 }, (_, index) => index + 3).map((count) => (
+                  <option key={count} value={count}>{count} questions</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => void generate()}
+              disabled={busy || loading || targetRole.trim().length < 2}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+            >
+              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={15} />}
+              Generate MCQs
+            </button>
+            <p className="mt-3 text-[11px] leading-5 text-slate-400">
+              Each question has four choices (A–D). Confidence ratings help identify topics that need more review.
+            </p>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="text-sm font-semibold text-slate-900">Saved history</h2>
+            {loading ? (
+              <p className="mt-3 text-xs text-slate-400">Loading saved sessions…</p>
+            ) : history.length === 0 ? (
+              <p className="mt-3 text-xs leading-5 text-slate-400">Completed sessions will appear here.</p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {history.map((item) => (
+                  <li key={item.id} className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void reviewHistory(item.id)}
+                      disabled={busy}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="block truncate text-xs font-semibold text-slate-800">
+                        {item.target_role || "Mock interview"}
+                      </span>
+                      <span className="mt-1 block text-[10px] text-slate-500">
+                        {item.grade} · {Math.round(item.score_pct ?? 0)}% · {item.question_count} questions
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeHistoryItem(item.id)}
+                      disabled={removingId === item.id}
+                      aria-label={`Delete saved mock interview for ${item.target_role ?? "this role"}`}
+                      title="Delete saved session"
+                      className="grid size-7 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                    >
+                      {removingId === item.id
+                        ? <LoaderCircle size={14} className="animate-spin" />
+                        : <Trash2 size={14} />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+          {historyReview && (
+            <button
+              type="button"
+              onClick={() => setHistoryReview(null)}
+              className="mb-4 text-xs font-semibold text-blue-700 hover:text-blue-900"
+            >
+              Back to current practice
+            </button>
+          )}
+
+          {activeReview ? (
+            <div>
+              <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 pb-5">
+                <span className="grid size-14 place-items-center rounded-2xl bg-blue-50 text-xl font-bold text-blue-700">
+                  {activeReview.grade ?? letterGrade(activeReview.score_pct ?? 0)}
+                </span>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-                    Question {questionNumber}
+                    {activeReview.target_role || "Mock interview"} · Overall score
                   </p>
-                  <h2 className="mt-2 text-lg font-semibold leading-7 text-slate-900">
-                    {session.question}
-                  </h2>
+                  <p className="mt-1 text-2xl font-semibold text-slate-950">
+                    {Math.round(activeReview.score_pct ?? 0)}%
+                  </p>
                 </div>
-                <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-700">
-                  <Mic2 size={20} />
-                </div>
+                <BadgeCheck size={20} className="ml-auto text-emerald-600" />
               </div>
-              <form onSubmit={submitAnswer} className="space-y-3">
-                <label htmlFor="interview-answer" className="text-xs font-semibold text-slate-700">
-                  Your answer
-                </label>
-                <textarea
-                  id="interview-answer"
-                  required
-                  maxLength={20_000}
-                  rows={7}
-                  value={answer}
-                  onChange={(event) => setAnswer(event.target.value)}
-                  placeholder="Structure your answer: explain the idea, support it with an example, and mention trade-offs…"
-                  className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm leading-6 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50"
-                />
-                {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+              {activeReview.source_filename && (
+                <p className="mt-4 text-xs text-slate-500">Based on {activeReview.source_filename}</p>
+              )}
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <section className="rounded-xl bg-rose-50 p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-rose-800">Weak points</h3>
+                  {activeReview.weak_points.length ? (
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-rose-900">
+                      {activeReview.weak_points.map((point) => <li key={point}>{point}</li>)}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-rose-800">No weak points flagged. Keep practising to maintain recall.</p>
+                  )}
+                </section>
+                <section className="rounded-xl bg-blue-50 p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-blue-800">Focus areas</h3>
+                  {activeReview.focus_areas.length ? (
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-blue-900">
+                      {activeReview.focus_areas.map((area) => <li key={area}>{area}</li>)}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-blue-800">Continue with a more advanced question set.</p>
+                  )}
+                </section>
+              </div>
+              <div className="mt-5 space-y-3">
+                {activeReview.questions.map((question) => (
+                  <QuestionReview
+                    key={question.id}
+                    question={question}
+                    answer={activeReview.answers.find((answer) => answer.question_id === question.id)}
+                  />
+                ))}
+              </div>
+              {result && !historyReview && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResult(null);
+                    setPractice(null);
+                    setAnswers({});
+                    setSourceFile(null);
+                    window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+                  }}
+                  className="mt-5 text-xs font-semibold text-blue-700 hover:text-blue-900"
+                >
+                  Start another mock interview
+                </button>
+              )}
+            </div>
+          ) : practice ? (
+            <div>
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{practice.target_role}</p>
+                  <h2 className="mt-1 text-base font-semibold text-slate-900">Choose one answer for each question</h2>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                  {practice.questions.length} MCQs
+                </span>
+              </div>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submit();
+                }}
+                className="space-y-4"
+              >
+                {practice.questions.map((question, questionIndex) => (
+                  <article key={question.id} className="rounded-xl border border-slate-200 p-4">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-slate-800">
+                        {String(questionIndex + 1).padStart(2, "0")} · {question.topic}
+                      </span>
+                      <label className="flex items-center gap-2 text-[10px] font-medium text-slate-500">
+                        Confidence
+                        <select
+                          value={answers[question.id]?.confidence ?? "medium"}
+                          onChange={(event) => {
+                            const confidence = event.target.value as Confidence;
+                            setAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                option: current[question.id]?.option ?? -1,
+                                confidence,
+                              },
+                            }));
+                          }}
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px]"
+                        >
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
+                        </select>
+                      </label>
+                    </div>
+                    <p className="text-sm leading-6 text-slate-700">{question.prompt}</p>
+                    <fieldset className="mt-3 space-y-2">
+                      <legend className="sr-only">Choose an answer</legend>
+                      {question.options.map((option, optionIndex) => (
+                        <label
+                          key={`${question.id}-${optionIndex}`}
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition ${
+                            answers[question.id]?.option === optionIndex
+                              ? "border-blue-300 bg-blue-50 text-blue-900"
+                              : "border-slate-100 hover:border-slate-200"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name={question.id}
+                            value={optionIndex}
+                            checked={answers[question.id]?.option === optionIndex}
+                            onChange={() =>
+                              setAnswers((current) => ({
+                                ...current,
+                                [question.id]: {
+                                  option: optionIndex,
+                                  confidence: current[question.id]?.confidence ?? "medium",
+                                },
+                              }))
+                            }
+                            className="mt-0.5 accent-blue-600"
+                          />
+                          <span>
+                            <strong className="mr-1">{String.fromCharCode(65 + optionIndex)}.</strong>
+                            {option}
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  </article>
+                ))}
                 <button
                   type="submit"
-                  disabled={busy || !answer.trim()}
+                  disabled={busy || !allAnswered}
                   className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
                 >
-                  {busy ? <LoaderCircle size={16} className="animate-spin" /> : <ArrowRight size={16} />}
-                  Evaluate answer
+                  {busy ? <LoaderCircle size={16} className="animate-spin" /> : <BadgeCheck size={16} />}
+                  Submit and see results
                 </button>
               </form>
-              {evaluation && (
-                <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-11 place-items-center rounded-full bg-white text-lg font-bold text-emerald-700 shadow-sm">
-                      {evaluation.score}
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold text-emerald-900">Clarity · accuracy · depth</p>
-                      <p className="text-xs text-emerald-700">Score out of 10</p>
-                    </div>
-                    <BadgeCheck size={19} className="ml-auto text-emerald-600" />
-                  </div>
-                  <p className="mt-4 text-sm leading-6 text-slate-700">{evaluation.feedback}</p>
-                  <div className="mt-4 border-t border-emerald-100 pt-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-                      Adaptive follow-up
-                    </p>
-                    <p className="mt-1 text-sm font-medium leading-6 text-slate-800">
-                      {evaluation.next_question}
-                    </p>
-                  </div>
-                </section>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setSession(null);
-                  setEvaluation(null);
-                  setError(null);
-                }}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
-              >
-                <RotateCcw size={13} />
-                Start a different role
-              </button>
+            </div>
+          ) : (
+            <div className="grid min-h-80 place-items-center text-center">
+              <div className="max-w-sm">
+                <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700">
+                  {loading ? <LoaderCircle size={20} className="animate-spin" /> : <BadgeCheck size={20} />}
+                </span>
+                <h2 className="mt-4 text-base font-semibold text-slate-900">
+                  {loading ? "Restoring your practice…" : "Ready when you are"}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  Upload your interview notes, choose a target role and question count, then generate an MCQ-only practice set.
+                </p>
+              </div>
             </div>
           )}
         </section>
-
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-slate-900">How scoring works</h2>
-            <div className="mt-4 space-y-4">
-              {[
-                ["Clarity", "Organize the answer and explain the core idea plainly."],
-                ["Accuracy", "Use syllabus-aligned concepts and precise terminology."],
-                ["Depth", "Show reasoning, examples, and awareness of trade-offs."],
-              ].map(([label, description], index) => (
-                <div key={label} className="flex gap-3">
-                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
-                    0{index + 1}
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-800">{label}</p>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-2xl bg-slate-900 p-5 text-white">
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-300">Practice tip</p>
-            <p className="mt-2 text-sm leading-6 text-slate-200">
-              Use a concrete example to make your reasoning easy to follow. The next question adapts to your answer.
-            </p>
-          </div>
-        </aside>
       </div>
     </div>
   );
