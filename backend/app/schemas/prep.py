@@ -1,7 +1,6 @@
 import uuid
-from typing import Literal
-
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -29,30 +28,59 @@ class InterviewAnswerResponse(BaseModel):
 class ExamGenerateRequest(BaseModel):
     subject_tag: str = Field(min_length=1, max_length=100)
     target_exam: str = Field(min_length=1, max_length=100)
-    question_count: int = Field(default=5, ge=3, le=10)
+    question_count: int = Field(default=5, ge=3, le=50)
+    source_file_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+
+
+class ExamSourceFileRead(BaseModel):
+    id: uuid.UUID
+    filename: str
+    created_at: datetime
+
+
+class ExamSourceFileSnapshot(BaseModel):
+    id: uuid.UUID
+    filename: str
+    created_at: datetime
 
 
 class ExamQuestion(BaseModel):
     id: str = Field(min_length=1, max_length=40)
     topic: str = Field(min_length=1, max_length=150)
+    skill_tag: str = Field(default="", max_length=150)
     question_type: Literal["mcq", "short_answer"]
     prompt: str = Field(min_length=1, max_length=2000)
     options: list[str] | None = None
+    source_origin: Literal[
+        "Uploaded Material (70%)",
+        "Current Market & Trends (30%)",
+        "Current Market & Trends (100%)",
+    ] = "Current Market & Trends (100%)"
 
 
 class ExamGenerateResponse(BaseModel):
     conversation_id: uuid.UUID
+    target_exam: str
+    subject_tag: str
+    question_count: int
+    duration_seconds: int
+    uploaded_question_count: int
+    market_question_count: int
     questions: list[ExamQuestion]
+    source_files: list[ExamSourceFileRead]
+    created_at: datetime
 
 
 class ExamAnswer(BaseModel):
     question_id: str = Field(min_length=1, max_length=40)
-    answer: str = Field(min_length=1, max_length=5000)
+    answer: str = Field(min_length=0, max_length=5000)
 
 
 class ExamSubmitRequest(BaseModel):
     conversation_id: uuid.UUID
-    answers: list[ExamAnswer] = Field(min_length=1, max_length=10)
+    answers: list[ExamAnswer] = Field(min_length=1, max_length=50)
+    elapsed_seconds: int = Field(default=0, ge=0, le=4_500)
+    timed_out: bool = False
 
 
 class ExamQuestionEvaluation(BaseModel):
@@ -62,10 +90,31 @@ class ExamQuestionEvaluation(BaseModel):
     feedback: str
 
 
-class ExamSubmitResponse(BaseModel):
+class ExamAttemptRead(BaseModel):
     conversation_id: uuid.UUID
+    target_exam: str
+    subject_tag: str
+    question_count: int
+    duration_seconds: int
+    elapsed_seconds: int | None
+    timed_out: bool
+    uploaded_question_count: int
+    market_question_count: int
+    source_files: list[ExamSourceFileSnapshot]
+    questions: list[ExamQuestion]
+    answers: list[ExamAnswer]
+    score_pct: float | None
+    grade: str | None
     topic_readiness_pct: dict[str, float]
     evaluations: list[ExamQuestionEvaluation]
+    weak_points: list[str]
+    focus_areas: list[str]
+    created_at: datetime
+    completed_at: datetime | None
+
+
+class ExamSubmitResponse(ExamAttemptRead):
+    pass
 
 
 class InterviewMCQUploadResponse(BaseModel):

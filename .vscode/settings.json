@@ -1,5 +1,16 @@
 {
     "git.ignoreLimitWarning": true,
+    "terminal.integrated.defaultProfile.windows": "PowerShell (RemoteSigned)",
+    "terminal.integrated.profiles.windows": {
+        "PowerShell (RemoteSigned)": {
+            "source": "PowerShell",
+            "args": [
+                "-NoLogo",
+                "-ExecutionPolicy",
+                "RemoteSigned"
+            ]
+        }
+    },
     "python-envs.pythonProjects": [
         {
             "path": "backend",

@@ -73,22 +73,47 @@ export function DialogueGraph({
   onSelect,
 }: DialogueGraphProps) {
   const { nodes, edges } = useMemo(() => {
-    const messageIds = new Set(messages.map((message) => message.id));
+    const messageById = new Map(messages.map((message) => [message.id, message]));
+    const messageIds = new Set(messageById.keys());
     const depthById = new Map<string, number>();
     const countsByDepth = new Map<number, number>();
-    const buildDepth = (message: ConversationMessage, seen = new Set<string>()): number => {
-      const cached = depthById.get(message.id);
-      if (cached !== undefined) return cached;
-      if (!message.parent_id || !messageIds.has(message.parent_id) || seen.has(message.id)) {
-        depthById.set(message.id, 0);
-        return 0;
+    const buildDepth = (message: ConversationMessage): number => {
+      const path: ConversationMessage[] = [];
+      const pathIndex = new Map<string, number>();
+      let current: ConversationMessage | undefined = message;
+      let depth = 0;
+
+      while (current) {
+        const cached = depthById.get(current.id);
+        if (cached !== undefined) {
+          depth = cached;
+          break;
+        }
+
+        const cycleStart = pathIndex.get(current.id);
+        if (cycleStart !== undefined) {
+          for (let index = cycleStart; index < path.length; index += 1) {
+            depthById.set(path[index].id, 0);
+          }
+          path.length = cycleStart;
+          break;
+        }
+
+        pathIndex.set(current.id, path.length);
+        path.push(current);
+        current = current.parent_id ? messageById.get(current.parent_id) : undefined;
       }
-      const parent = messages.find((candidate) => candidate.id === message.parent_id);
-      if (!parent) return 0;
-      seen.add(message.id);
-      const depth = buildDepth(parent, seen) + 1;
-      depthById.set(message.id, depth);
-      return depth;
+
+      for (let index = path.length - 1; index >= 0; index -= 1) {
+        const item = path[index];
+        depth =
+          item.parent_id && messageById.has(item.parent_id)
+            ? depth + 1
+            : 0;
+        depthById.set(item.id, depth);
+      }
+
+      return depthById.get(message.id) ?? 0;
     };
 
     const flowNodes: MessageFlowNode[] = messages.map((message) => {

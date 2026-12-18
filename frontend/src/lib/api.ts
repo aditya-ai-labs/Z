@@ -155,14 +155,25 @@ export interface InterviewMCQPractice {
 export interface ExamQuestion {
   id: string;
   topic: string;
+  skill_tag: string;
   question_type: "mcq" | "short_answer";
   prompt: string;
   options: string[] | null;
+  source_origin:
+    | "Uploaded Material (70%)"
+    | "Current Market & Trends (30%)"
+    | "Current Market & Trends (100%)";
 }
 
-export interface ExamSet {
-  conversation_id: string;
-  questions: ExamQuestion[];
+export interface ExamSourceFile {
+  id: string;
+  filename: string;
+  created_at: string;
+}
+
+export interface ExamAnswer {
+  question_id: string;
+  answer: string;
 }
 
 export interface ExamEvaluation {
@@ -172,10 +183,40 @@ export interface ExamEvaluation {
   feedback: string;
 }
 
+export interface ExamSet {
+  conversation_id: string;
+  target_exam: string;
+  subject_tag: string;
+  question_count: number;
+  duration_seconds: number;
+  uploaded_question_count: number;
+  market_question_count: number;
+  questions: ExamQuestion[];
+  source_files: ExamSourceFile[];
+  created_at: string;
+}
+
 export interface ExamResult {
   conversation_id: string;
+  target_exam: string;
+  subject_tag: string;
+  question_count: number;
+  duration_seconds: number;
+  elapsed_seconds: number | null;
+  timed_out: boolean;
+  uploaded_question_count: number;
+  market_question_count: number;
+  source_files: ExamSourceFile[];
+  questions: ExamQuestion[];
+  answers: ExamAnswer[];
+  score_pct: number | null;
+  grade: string | null;
   topic_readiness_pct: Record<string, number>;
   evaluations: ExamEvaluation[];
+  weak_points: string[];
+  focus_areas: string[];
+  created_at: string;
+  completed_at: string | null;
 }
 
 export interface StreamComplete {
@@ -406,6 +447,11 @@ export const api = {
         { method: "POST", body: form },
       );
     },
+    removeInterviewSource: (sourceId: string) =>
+      request<void>(
+        `/api/v1/prep/interview/mcq/source/${encodeURIComponent(sourceId)}`,
+        { method: "DELETE" },
+      ),
     generateInterviewMCQ: (input: {
       target_role: string;
       question_count: number;
@@ -434,10 +480,35 @@ export const api = {
         `/api/v1/prep/interview/mcq/${encodeURIComponent(practiceId)}`,
         { method: "DELETE" },
       ),
+    examFiles: () => request<ExamSourceFile[]>("/api/v1/prep/exam/files"),
+    uploadExamFiles: (files: File[]) => {
+      const form = new FormData();
+      files.forEach((file) => form.append("files", file));
+      return request<ExamSourceFile[]>("/api/v1/prep/exam/files", {
+        method: "POST",
+        body: form,
+      });
+    },
+    removeExamFile: (fileId: string) =>
+      request<void>(`/api/v1/prep/exam/files/${encodeURIComponent(fileId)}`, {
+        method: "DELETE",
+      }),
+    examHistory: () =>
+      request<ExamResult[]>("/api/v1/prep/exam/history"),
+    examAttempt: (attemptId: string) =>
+      request<ExamResult>(
+        `/api/v1/prep/exam/attempts/${encodeURIComponent(attemptId)}`,
+      ),
+    deleteExamAttempt: (attemptId: string) =>
+      request<void>(
+        `/api/v1/prep/exam/history/${encodeURIComponent(attemptId)}`,
+        { method: "DELETE" },
+      ),
     generateExam: (input: {
       subject_tag: string;
       target_exam: string;
       question_count?: number;
+      source_file_ids?: string[];
     }) =>
       request<ExamSet>("/api/v1/prep/exam/generate", {
         method: "POST",
@@ -446,6 +517,8 @@ export const api = {
     submitExam: (input: {
       conversation_id: string;
       answers: { question_id: string; answer: string }[];
+      elapsed_seconds: number;
+      timed_out: boolean;
     }) =>
       request<ExamResult>("/api/v1/prep/exam/submit", {
         method: "POST",

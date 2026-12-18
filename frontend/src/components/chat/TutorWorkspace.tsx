@@ -70,7 +70,7 @@ function getConversationLabel(conversation: Conversation): string {
 
 export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [conversationId, setConversationId] = useState<string | null>(getStoredConversationId);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [messageText, setMessageText] = useState("");
   const [subjectTag, setSubjectTag] = useState("");
@@ -149,8 +149,6 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
   useEffect(() => {
     if (conversationId) {
       window.localStorage.setItem(ACTIVE_TUTOR_CONVERSATION_KEY, conversationId);
-    } else {
-      window.localStorage.removeItem(ACTIVE_TUTOR_CONVERSATION_KEY);
     }
   }, [conversationId]);
 
@@ -165,7 +163,7 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
         setSelectedMessageId((current) =>
           current && result.some((message) => message.id === current)
             ? current
-            : result.findLast((message) => message.role === "assistant")?.id ?? null,
+            : result.slice().reverse().find((message) => message.role === "assistant")?.id ?? null,
         );
       })
       .catch((cause: unknown) => {
@@ -298,7 +296,7 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
             <select
               value={conversationId ?? ""}
               onChange={selectConversation}
-              disabled={loadingList || tutorConversations.length === 0}
+              disabled={loadingList || streaming || tutorConversations.length === 0}
               className="max-w-56 appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-xs font-medium text-slate-700 outline-none focus:border-blue-400"
               aria-label="Select chat"
             >
@@ -315,8 +313,9 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
             type="button"
             aria-label="New chat"
             title="New chat"
+            disabled={streaming}
             onClick={() => void createConversation().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Could not start a chat."))}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <MessageSquarePlus size={15} />
             New chat
@@ -509,6 +508,7 @@ export function TutorWorkspace({ learnerName }: TutorWorkspaceProps) {
           <RecommendationsPanel
             conversationId={conversationId}
             messages={messages}
+            actionsDisabled={streaming}
             onAdoptPrompt={adoptPrompt}
             onFollowupClick={markFollowupClicked}
           />

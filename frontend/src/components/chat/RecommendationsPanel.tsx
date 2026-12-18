@@ -7,6 +7,7 @@ import { api, type AdaptiveRecommendation, type ConversationMessage } from "@/li
 interface RecommendationsPanelProps {
   conversationId: string | null;
   messages: ConversationMessage[];
+  actionsDisabled?: boolean;
   onAdoptPrompt: (prompt: string, sourceMessageId: string) => void;
   onFollowupClick: (messageId: string) => void;
 }
@@ -14,6 +15,7 @@ interface RecommendationsPanelProps {
 export function RecommendationsPanel({
   conversationId,
   messages,
+  actionsDisabled = false,
   onAdoptPrompt,
   onFollowupClick,
 }: RecommendationsPanelProps) {
@@ -86,7 +88,7 @@ export function RecommendationsPanel({
         </div>
         <button
           type="button"
-          disabled={!conversationId || loading || messages.length === 0}
+          disabled={!conversationId || loading || messages.length === 0 || actionsDisabled}
           onClick={() => void generate()}
           className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
@@ -109,7 +111,7 @@ export function RecommendationsPanel({
             </p>
             <button
               type="button"
-              disabled={item.is_adopted || loading}
+              disabled={item.is_adopted || loading || actionsDisabled}
               onClick={() => void adopt(item)}
               className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900 disabled:cursor-default disabled:text-emerald-700"
             >

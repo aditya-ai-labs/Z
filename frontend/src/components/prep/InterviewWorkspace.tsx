@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   type InterviewMCQAnswerInput,
   type InterviewMCQGeneration,
   type InterviewMCQPractice,
@@ -19,6 +20,8 @@ import {
 } from "@/lib/api";
 
 const ACTIVE_INTERVIEW_PRACTICE_KEY = "project-z-active-interview-practice";
+const ACTIVE_INTERVIEW_ANSWERS_KEY = "project-z-active-interview-answers";
+const INTERVIEW_SOURCE_KEY = "project-z-interview-source";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 type Confidence = InterviewMCQAnswerInput["confidence"];
 interface SelectedAnswer {
@@ -32,6 +35,79 @@ function letterGrade(score: number): string {
   if (score >= 70) return "C";
   if (score >= 60) return "D";
   return "F";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readInterviewAnswerDraft(
+  practiceId: string,
+  questions: InterviewMCQQuestion[],
+): { answers: Record<string, SelectedAnswer>; error: string | null } {
+  try {
+    const raw = window.sessionStorage.getItem(ACTIVE_INTERVIEW_ANSWERS_KEY);
+    if (!raw) return { answers: {}, error: null };
+    const draft: unknown = JSON.parse(raw);
+    if (!isRecord(draft) || draft.practiceId !== practiceId) {
+      return { answers: {}, error: null };
+    }
+    if (!isRecord(draft.answers)) {
+      return { answers: {}, error: "Saved interview answers are invalid and could not be restored." };
+    }
+
+    const answers: Record<string, SelectedAnswer> = {};
+    for (const question of questions) {
+      const answer = draft.answers[question.id];
+      if (answer === undefined) continue;
+      if (
+        !isRecord(answer) ||
+        typeof answer.option !== "number" ||
+        !Number.isInteger(answer.option) ||
+        answer.option < -1 ||
+        answer.option >= question.options.length ||
+        (answer.confidence !== "low" &&
+          answer.confidence !== "medium" &&
+          answer.confidence !== "high")
+      ) {
+        return {
+          answers: {},
+          error: "Saved interview answers are invalid and could not be restored.",
+        };
+      }
+      answers[question.id] = {
+        option: answer.option,
+        confidence: answer.confidence,
+      };
+    }
+    return { answers, error: null };
+  } catch {
+    return { answers: {}, error: "Could not read saved interview answers from this tab session." };
+  }
+}
+
+function saveInterviewAnswerDraft(
+  practiceId: string,
+  answers: Record<string, SelectedAnswer>,
+): string | null {
+  try {
+    window.sessionStorage.setItem(
+      ACTIVE_INTERVIEW_ANSWERS_KEY,
+      JSON.stringify({ practiceId, answers }),
+    );
+    return null;
+  } catch {
+    return "Could not save your interview answers in this tab session.";
+  }
+}
+
+function clearInterviewAnswerDraft(): string | null {
+  try {
+    window.sessionStorage.removeItem(ACTIVE_INTERVIEW_ANSWERS_KEY);
+    return null;
+  } catch {
+    return "Could not clear the saved interview answers from this tab session.";
+  }
 }
 
 function QuestionReview({
@@ -102,37 +178,85 @@ export function InterviewWorkspace() {
     [answers, practice],
   );
 
+  const updateAnswer = (questionId: string, answer: SelectedAnswer) => {
+    const updated = { ...answers, [questionId]: answer };
+    setAnswers(updated);
+    const draftError = practice
+      ? saveInterviewAnswerDraft(practice.id, updated)
+      : null;
+    if (draftError) setError(draftError);
+  };
+
   useEffect(() => {
     let active = true;
-    const storedId = window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
-    const historyRequest = api.prep.interviewMCQHistory();
-    const activeRequest = storedId
-      ? api.prep.interviewMCQPractice(storedId)
-      : Promise.resolve(null);
+    const storedPracticeId = window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+    const storedSourceId = window.localStorage.getItem(INTERVIEW_SOURCE_KEY);
+    const loadStoredPractice = (
+      id: string | null,
+      storageKey: string,
+    ): Promise<InterviewMCQPractice | null> => {
+      if (!id) return Promise.resolve(null);
+      return api.prep.interviewMCQPractice(id).catch((cause: unknown) => {
+        if (cause instanceof ApiError && cause.status === 404) {
+          if (window.localStorage.getItem(storageKey) === id) {
+            window.localStorage.removeItem(storageKey);
+          }
+          return null;
+        }
+        throw cause;
+      });
+    };
 
-    Promise.all([historyRequest, activeRequest])
-      .then(([saved, current]) => {
+    Promise.all([
+      api.prep.interviewMCQHistory(),
+      loadStoredPractice(storedPracticeId, ACTIVE_INTERVIEW_PRACTICE_KEY),
+      loadStoredPractice(storedSourceId, INTERVIEW_SOURCE_KEY),
+    ])
+      .then(([saved, current, storedSource]) => {
         if (!active) return;
         setHistory(saved);
-        if (!current) return;
-        if (current.source_filename && !current.completed_at) {
-          setSourceFile({ id: current.id, name: current.source_filename });
-        }
-        if (current.questions.length > 0) {
-          setPractice({
-            id: current.id,
-            target_role: current.target_role ?? "",
-            source_filename: current.source_filename,
-            question_count: current.question_count,
-            questions: current.questions,
-            created_at: current.created_at,
+        if (storedSource?.source_filename && !storedSource.completed_at) {
+          setSourceFile({
+            id: storedSource.id,
+            name: storedSource.source_filename,
           });
+        } else if (storedSourceId) {
+          window.localStorage.removeItem(INTERVIEW_SOURCE_KEY);
         }
-        if (current.completed_at) setResult(current);
+
+        if (current && current.questions.length > 0) {
+          if (current.completed_at) {
+            setResult(current);
+            const draftError = clearInterviewAnswerDraft();
+            if (draftError) setError(draftError);
+          } else {
+            const draft = readInterviewAnswerDraft(
+              current.id,
+              current.questions,
+            );
+            if (draft.error) setError(draft.error);
+            setAnswers(draft.answers);
+            setPractice({
+              id: current.id,
+              target_role: current.target_role ?? "",
+              source_filename: current.source_filename,
+              question_count: current.question_count,
+              questions: current.questions,
+              created_at: current.created_at,
+            });
+          }
+        } else if (current?.source_filename && !current.completed_at) {
+          setSourceFile({ id: current.id, name: current.source_filename });
+          window.localStorage.setItem(INTERVIEW_SOURCE_KEY, current.id);
+          if (window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY) === current.id) {
+            window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+          }
+        } else if (storedPracticeId && current && !current.completed_at) {
+          window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+        }
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        if (storedId) window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
         setError(cause instanceof Error ? cause.message : "Could not load interview practice.");
       })
       .finally(() => {
@@ -157,13 +281,16 @@ export function InterviewWorkspace() {
     setBusy(true);
     try {
       const uploaded = await api.prep.uploadInterviewSource(file);
-      if (sourceFile) await api.prep.deleteInterviewMCQPractice(sourceFile.id);
+      if (sourceFile) await api.prep.removeInterviewSource(sourceFile.id);
       setSourceFile({ id: uploaded.id, name: uploaded.source_filename });
       setPractice(null);
       setAnswers({});
       setResult(null);
       setHistoryReview(null);
-      window.localStorage.setItem(ACTIVE_INTERVIEW_PRACTICE_KEY, uploaded.id);
+      window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+      const draftError = clearInterviewAnswerDraft();
+      if (draftError) setError(draftError);
+      window.localStorage.setItem(INTERVIEW_SOURCE_KEY, uploaded.id);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not upload this prep file.");
     } finally {
@@ -176,12 +303,23 @@ export function InterviewWorkspace() {
     setBusy(true);
     setError(null);
     try {
-      await api.prep.deleteInterviewMCQPractice(sourceFile.id);
+      await api.prep.removeInterviewSource(sourceFile.id);
       setSourceFile(null);
-      setPractice(null);
-      setAnswers({});
-      setResult(null);
-      window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+      if (window.localStorage.getItem(INTERVIEW_SOURCE_KEY) === sourceFile.id) {
+        window.localStorage.removeItem(INTERVIEW_SOURCE_KEY);
+      }
+      if (window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY) === sourceFile.id) {
+        window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+      }
+      if (practice?.id === sourceFile.id) {
+        setPractice(null);
+        setAnswers({});
+        const draftError = clearInterviewAnswerDraft();
+        if (draftError) setError(draftError);
+      }
+      if (result?.id === sourceFile.id) setResult(null);
+      if (historyReview?.id === sourceFile.id) setHistoryReview(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not remove this prep file.");
     } finally {
@@ -195,6 +333,11 @@ export function InterviewWorkspace() {
     setError(null);
     setHistoryReview(null);
     setResult(null);
+    setPractice(null);
+    setAnswers({});
+    window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+    const draftError = clearInterviewAnswerDraft();
+    if (draftError) setError(draftError);
     try {
       const generated = await api.prep.generateInterviewMCQ({
         target_role: targetRole.trim(),
@@ -204,9 +347,6 @@ export function InterviewWorkspace() {
       setPractice(generated);
       setAnswers({});
       window.localStorage.setItem(ACTIVE_INTERVIEW_PRACTICE_KEY, generated.id);
-      if (generated.source_filename) {
-        setSourceFile({ id: generated.id, name: generated.source_filename });
-      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate interview questions.");
     } finally {
@@ -226,12 +366,13 @@ export function InterviewWorkspace() {
       }));
       const completed = await api.prep.submitInterviewMCQ(practice.id, submittedAnswers);
       setResult(completed);
-      setSourceFile(null);
       setHistory((current) => [
         completed,
         ...current.filter((item) => item.id !== completed.id),
       ]);
       window.localStorage.setItem(ACTIVE_INTERVIEW_PRACTICE_KEY, completed.id);
+      const draftError = clearInterviewAnswerDraft();
+      if (draftError) setError(draftError);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not score this interview.");
     } finally {
@@ -261,6 +402,8 @@ export function InterviewWorkspace() {
       if (result?.id === practiceId) setResult(null);
       if (window.localStorage.getItem(ACTIVE_INTERVIEW_PRACTICE_KEY) === practiceId) {
         window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+        const draftError = clearInterviewAnswerDraft();
+        if (draftError) setError(draftError);
         setPractice(null);
       }
     } catch (cause) {
@@ -319,17 +462,14 @@ export function InterviewWorkspace() {
                 </button>
               </div>
             ) : (
-              <label className="mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-3 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:bg-blue-50/50">
+              <label
+                htmlFor="interview-prep-file"
+                className={`mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-3 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:bg-blue-50/50 ${
+                  practice ? "pointer-events-none opacity-50" : ""
+                }`}
+              >
                 <Upload size={14} />
                 Choose prep file
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
-                  onChange={(event) => void uploadSource(event)}
-                  disabled={busy}
-                  className="sr-only"
-                />
               </label>
             )}
             {!sourceFile && (
@@ -337,6 +477,15 @@ export function InterviewWorkspace() {
                 No file attached: questions use general role knowledge only and will not search other documents.
               </p>
             )}
+            <input
+              id="interview-prep-file"
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+              onChange={(event) => void uploadSource(event)}
+              disabled={busy || practice !== null}
+              className="sr-only"
+            />
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -371,7 +520,7 @@ export function InterviewWorkspace() {
             <button
               type="button"
               onClick={() => void generate()}
-              disabled={busy || loading || targetRole.trim().length < 2}
+              disabled={busy || loading || practice !== null || targetRole.trim().length < 2}
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
             >
               {busy ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={15} />}
@@ -492,8 +641,10 @@ export function InterviewWorkspace() {
                     setResult(null);
                     setPractice(null);
                     setAnswers({});
-                    setSourceFile(null);
+                    setHistoryReview(null);
                     window.localStorage.removeItem(ACTIVE_INTERVIEW_PRACTICE_KEY);
+                    const draftError = clearInterviewAnswerDraft();
+                    if (draftError) setError(draftError);
                   }}
                   className="mt-5 text-xs font-semibold text-blue-700 hover:text-blue-900"
                 >
@@ -531,13 +682,10 @@ export function InterviewWorkspace() {
                           value={answers[question.id]?.confidence ?? "medium"}
                           onChange={(event) => {
                             const confidence = event.target.value as Confidence;
-                            setAnswers((current) => ({
-                              ...current,
-                              [question.id]: {
-                                option: current[question.id]?.option ?? -1,
-                                confidence,
-                              },
-                            }));
+                            updateAnswer(question.id, {
+                              option: answers[question.id]?.option ?? -1,
+                              confidence,
+                            });
                           }}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px]"
                         >
@@ -565,13 +713,10 @@ export function InterviewWorkspace() {
                             value={optionIndex}
                             checked={answers[question.id]?.option === optionIndex}
                             onChange={() =>
-                              setAnswers((current) => ({
-                                ...current,
-                                [question.id]: {
-                                  option: optionIndex,
-                                  confidence: current[question.id]?.confidence ?? "medium",
-                                },
-                              }))
+                              updateAnswer(question.id, {
+                                option: optionIndex,
+                                confidence: answers[question.id]?.confidence ?? "medium",
+                              })
                             }
                             className="mt-0.5 accent-blue-600"
                           />

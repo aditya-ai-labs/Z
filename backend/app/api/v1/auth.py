@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.db import get_db
 from app.core.security import create_access_token, get_current_user, hash_password, verify_password
@@ -28,9 +29,10 @@ async def register(
             detail="An account with this email already exists.",
         )
 
+    password_hash = await run_in_threadpool(hash_password, payload.password)
     user = User(
         email=email,
-        password_hash=hash_password(payload.password),
+        password_hash=password_hash,
         full_name=payload.full_name,
         target_exam=payload.target_exam,
     )
@@ -55,7 +57,18 @@ async def login(
 ) -> TokenResponse:
     email = str(payload.email).lower()
     user = await session.scalar(select(User).where(User.email == email))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    password_matches = await run_in_threadpool(
+        verify_password,
+        payload.password,
+        user.password_hash,
+    )
+    if not password_matches:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",

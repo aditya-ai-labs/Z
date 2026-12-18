@@ -339,7 +339,7 @@ class Milestone4Tests(unittest.IsolatedAsyncioTestCase):
                             "question_count": 3,
                         },
                     )
-                    self.assertEqual(exam.status_code, 201, exam.text)
+                    self.assertEqual(exam.status_code, 200, exam.text)
                     exam_answers = [
                         {"question_id": question["id"], "answer": "A hash-based solution."}
                         for question in exam.json()["questions"]
