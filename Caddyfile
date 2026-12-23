@@ -1,0 +1,15 @@
+{$DOMAIN} {
+	@backend path /api/* /health
+	reverse_proxy @backend backend:8000 {
+		flush_interval -1
+	}
+
+	reverse_proxy frontend:3000
+}
+
+:8080 {
+	respond /healthz 200
+}
+
+# For raw-IP testing without automatic HTTPS, replace the domain site above
+# with a :80 site and keep the same reverse_proxy handlers.
