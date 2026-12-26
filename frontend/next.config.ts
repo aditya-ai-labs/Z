@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: {
+    position: "bottom-right",
+  },
   output: "standalone",
   allowedDevOrigins: ["172.20.128.1", "localhost", "127.0.0.1"],
   async rewrites() {

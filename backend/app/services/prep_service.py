@@ -20,6 +20,7 @@ from app.models import (
     Message,
     ModuleType,
 )
+from app.models.conversation import mode_for_module_type
 from app.schemas.prep import (
     ExamQuestion,
     ExamQuestionEvaluation,
@@ -387,6 +388,7 @@ async def start_interview(
     conversation = Conversation(
         user_id=user_id,
         module_type=ModuleType.INTERVIEW,
+        mode=mode_for_module_type(ModuleType.INTERVIEW),
         title=f"Interview: {target_role} ({subject_tag})"[:250],
     )
     session.add(conversation)
@@ -584,6 +586,7 @@ async def generate_exam(
     conversation = Conversation(
         user_id=user_id,
         module_type=ModuleType.EXAM,
+        mode=mode_for_module_type(ModuleType.EXAM),
         title=f"{target_exam}: {subject_tag}"[:250],
     )
     session.add(conversation)

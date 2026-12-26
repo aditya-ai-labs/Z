@@ -128,17 +128,17 @@ function QuestionCard({
   onAnswer: (questionId: string, value: string) => void;
 }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <article className="rounded-2xl border border-[#27272A] bg-[#161618] p-4 text-[#F4F4F5] sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#A5A8FF]">
             {question.skill_tag || question.topic}
           </p>
-          <p className="mt-1 text-sm font-medium leading-6 text-slate-800">
+          <p className="mt-1 text-sm font-medium leading-6 text-[#E4E4E7]">
             {question.prompt}
           </p>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+        <span className="rounded-full bg-[#1C1C21] px-2.5 py-1 text-[10px] font-semibold text-[#D4D4D8]">
           {question.source_origin}
         </span>
       </div>
@@ -151,9 +151,9 @@ function QuestionCard({
               key={`${question.id}-${index}`}
               className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition ${
                 answer === option
-                  ? "border-blue-300 bg-blue-50 text-blue-900"
-                  : "border-slate-100 text-slate-600"
-              } ${disabled ? "cursor-not-allowed opacity-75" : "cursor-pointer hover:border-slate-300"}`}
+                  ? "border-[#6366F1]/50 bg-[#222338] text-[#F4F4F5]"
+                  : "border-[#2C2C34] bg-[#1C1C21] text-[#D4D4D8]"
+              } ${disabled ? "cursor-not-allowed opacity-75" : "cursor-pointer hover:border-[#3F3F46]"}`}
             >
               <input
                 type="radio"
@@ -162,7 +162,7 @@ function QuestionCard({
                 checked={answer === option}
                 onChange={() => onAnswer(question.id, option)}
                 disabled={disabled}
-                className="mt-0.5 accent-blue-600"
+                className="mt-0.5 accent-[#8B5CF6]"
               />
               <span>
                 <strong className="mr-1">{String.fromCharCode(65 + index)}.</strong>
@@ -178,16 +178,16 @@ function QuestionCard({
           onChange={(event) => onAnswer(question.id, event.target.value)}
           disabled={disabled}
           placeholder="Write your answer…"
-          className="mt-4 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs leading-5 outline-none focus:border-blue-400 disabled:bg-slate-50"
+          className="mt-4 w-full rounded-xl border border-[#2C2C34] bg-[#1C1C21] px-3 py-2.5 text-xs leading-5 text-[#F4F4F5] outline-none placeholder:text-[#71717A] focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40 disabled:opacity-50"
         />
       )}
 
       {evaluation && (
-        <div className="mt-4 rounded-xl bg-slate-50 p-3">
-          <p className="text-xs font-semibold text-slate-800">
+        <div className="mt-4 rounded-xl bg-[#1C1C21] p-3">
+          <p className="text-xs font-semibold text-[#F4F4F5]">
             {evaluation.score}/10 · {evaluation.topic}
           </p>
-          <p className="mt-1 text-xs leading-5 text-slate-600">{evaluation.feedback}</p>
+          <p className="mt-1 text-xs leading-5 text-[#D4D4D8]">{evaluation.feedback}</p>
         </div>
       )}
     </article>
@@ -545,13 +545,13 @@ export function ExamPrepWorkspace() {
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A5A8FF]">
             Practice room · 02
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F4F4F5]">
             Exam prep
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#9CA3AF]">
             Build a timed, syllabus-aware practice test and review every attempt from your saved history.
           </p>
         </div>
@@ -559,8 +559,8 @@ export function ExamPrepWorkspace() {
           <div
             className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 ${
               remainingSeconds <= 60
-                ? "border-rose-200 bg-rose-50 text-rose-700"
-                : "border-blue-100 bg-blue-50 text-blue-800"
+                ? "border-red-500/30 bg-red-500/10 text-red-300"
+                : "border-[#6366F1]/25 bg-[#222338] text-[#C4B5FD]"
             }`}
             aria-live="polite"
           >
@@ -576,7 +576,7 @@ export function ExamPrepWorkspace() {
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="flex items-start gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-300"
         >
           <AlertCircle size={16} className="mt-0.5 shrink-0" />
           <span>{error}</span>
@@ -585,14 +585,14 @@ export function ExamPrepWorkspace() {
 
       <div className="grid items-start gap-5 xl:grid-cols-[350px_minmax(0,1fr)]">
         <aside className="space-y-5">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5">
             <div className="flex items-center gap-2">
-              <BookOpenCheck size={17} className="text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900">Exam setup</h2>
+              <BookOpenCheck size={17} className="text-[#A5A8FF]" />
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">Exam setup</h2>
             </div>
             <form onSubmit={generate} className="mt-5 space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <span className="mb-1.5 block text-xs font-semibold text-[#D4D4D8]">
                   Target exam
                 </span>
                 <input
@@ -601,11 +601,11 @@ export function ExamPrepWorkspace() {
                   value={targetExam}
                   onChange={(event) => setTargetExam(event.target.value)}
                   placeholder="e.g. Civil services prelims"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400"
+                  className="w-full rounded-xl border border-[#2C2C34] bg-[#1C1C21] px-3 py-2.5 text-sm text-[#F4F4F5] outline-none placeholder:text-[#71717A] focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40"
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <span className="mb-1.5 block text-xs font-semibold text-[#D4D4D8]">
                   Subject or skill
                 </span>
                 <input
@@ -614,17 +614,17 @@ export function ExamPrepWorkspace() {
                   value={subjectTag}
                   onChange={(event) => setSubjectTag(event.target.value)}
                   placeholder="e.g. Computer science"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400"
+                  className="w-full rounded-xl border border-[#2C2C34] bg-[#1C1C21] px-3 py-2.5 text-sm text-[#F4F4F5] outline-none placeholder:text-[#71717A] focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40"
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <span className="mb-1.5 block text-xs font-semibold text-[#D4D4D8]">
                   Number of questions
                 </span>
                 <select
                   value={questionCount}
                   onChange={(event) => setQuestionCount(Number(event.target.value))}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-400"
+                  className="w-full rounded-xl border border-[#2C2C34] bg-[#1C1C21] px-3 py-2.5 text-sm text-[#F4F4F5] outline-none focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40"
                 >
                   {QUESTION_COUNTS.map((count) => (
                     <option key={count} value={count}>
@@ -634,14 +634,14 @@ export function ExamPrepWorkspace() {
                 </select>
               </label>
 
-              <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+              <div className="rounded-xl bg-[#1C1C21] p-3 text-xs text-[#D4D4D8]">
                 <div className="flex items-center justify-between">
                   <span>Allowed time</span>
-                  <strong className="text-slate-900">{formatDuration(questionCount * 90)}</strong>
+                  <strong className="text-[#F4F4F5]">{formatDuration(questionCount * 90)}</strong>
                 </div>
                 <div className="mt-2 flex items-center justify-between">
                   <span>Question mix</span>
-                  <strong className="text-slate-900">
+                  <strong className="text-[#F4F4F5]">
                     {sourceFiles.length
                       ? `${uploadedCount} file · ${marketCount} market`
                       : `${questionCount} current market`}
@@ -660,7 +660,7 @@ export function ExamPrepWorkspace() {
                   !targetExam.trim() ||
                   !subjectTag.trim()
                 }
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={15} />}
                 Generate timed test
@@ -668,15 +668,15 @@ export function ExamPrepWorkspace() {
             </form>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <FileText size={17} className="text-blue-600" />
-                <h2 className="text-sm font-semibold text-slate-900">Prep materials</h2>
+                <FileText size={17} className="text-[#A5A8FF]" />
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">Prep materials</h2>
               </div>
               <label
                 htmlFor="exam-prep-files"
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#2C2C34] bg-[#1C1C21] px-2.5 py-1.5 text-[11px] font-semibold text-[#E4E4E7] hover:bg-[#23232A] ${
                   uploading || removingFileId !== null
                     ? "pointer-events-none opacity-50"
                     : ""
@@ -700,7 +700,7 @@ export function ExamPrepWorkspace() {
                 className="sr-only"
               />
             </div>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
+            <p className="mt-2 text-xs leading-5 text-[#9CA3AF]">
               Attach up to 10 PDFs, notes, or syllabi. Each file can be up to 10 MiB.
             </p>
             {sourceFiles.length ? (
@@ -708,10 +708,10 @@ export function ExamPrepWorkspace() {
                 {sourceFiles.map((file) => (
                   <li
                     key={file.id}
-                    className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
+                    className="flex items-center gap-2 rounded-xl border border-[#27272A] bg-[#1C1C21] px-3 py-2"
                   >
-                    <FileText size={14} className="shrink-0 text-blue-600" />
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">
+                    <FileText size={14} className="shrink-0 text-[#A5A8FF]" />
+                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#E4E4E7]">
                       {file.filename}
                     </span>
                     <button
@@ -720,7 +720,7 @@ export function ExamPrepWorkspace() {
                       disabled={removingFileId !== null || uploading}
                       aria-label={`Remove ${file.filename}`}
                       title="Remove this file"
-                      className="grid size-7 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                      className="grid size-7 shrink-0 place-items-center rounded-lg text-[#9CA3AF] hover:bg-red-500/15 hover:text-red-400 disabled:opacity-40"
                     >
                       {removingFileId === file.id ? (
                         <LoaderCircle size={14} className="animate-spin" />
@@ -732,36 +732,36 @@ export function ExamPrepWorkspace() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">
+              <p className="mt-4 rounded-xl border border-dashed border-[#2C2C34] bg-[#1C1C21] px-3 py-4 text-center text-xs text-[#9CA3AF]">
                 No files attached. This test will use current exam and market standards only.
               </p>
             )}
           </section>
         </aside>
 
-        <section className="min-h-[520px] rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <section className="min-h-[520px] rounded-2xl border border-[#27272A] bg-[#161618] p-5 text-[#F4F4F5] sm:p-7">
           {exam && !currentResult ? (
             <div>
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-[#27272A] pb-5">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#A5A8FF]">
                     {exam.target_exam} · {exam.subject_tag}
                   </p>
-                  <h2 className="mt-1 text-lg font-semibold text-slate-950">
+                  <h2 className="mt-1 text-lg font-semibold text-[#F4F4F5]">
                     Timed practice test
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[#9CA3AF]">
                     {exam.questions.length} questions · {exam.uploaded_question_count} from files ·{" "}
                     {exam.market_question_count} market aligned
                   </p>
                 </div>
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-600">
+                <span className="rounded-full bg-[#1C1C21] px-3 py-1.5 text-[11px] font-semibold text-[#D4D4D8]">
                   {answeredCount}/{exam.questions.length} answered
                 </span>
               </div>
 
               {timedOut && (
-                <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                <div className="mb-5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-300">
                   Time&apos;s up — test closed automatically.
                 </div>
               )}
@@ -782,14 +782,14 @@ export function ExamPrepWorkspace() {
                     onAnswer={updateAnswer}
                   />
                 ))}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <p className="text-xs text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#27272A] pt-4">
+                  <p className="text-xs text-[#9CA3AF]">
                     Unanswered questions are submitted as blank and scored accordingly.
                   </p>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {busy ? (
                       <LoaderCircle size={16} className="animate-spin" />
@@ -805,7 +805,7 @@ export function ExamPrepWorkspace() {
                   type="button"
                   onClick={() => void submitAttempt(true)}
                   disabled={busy}
-                  className="mt-3 text-xs font-semibold text-blue-700 hover:text-blue-900 disabled:opacity-50"
+                  className="mt-3 text-xs font-semibold text-[#A5A8FF] hover:text-[#C4B5FD] disabled:opacity-50"
                 >
                   Retry submitting answers
                 </button>
@@ -817,35 +817,35 @@ export function ExamPrepWorkspace() {
                 <button
                   type="button"
                   onClick={() => setHistoryReview(null)}
-                  className="mb-4 text-xs font-semibold text-blue-700 hover:text-blue-900"
+                  className="mb-4 text-xs font-semibold text-[#A5A8FF] hover:text-[#C4B5FD]"
                 >
                   {exam ? "Return to active test" : "Close review"}
                 </button>
               )}
               {currentResult.timed_out ? (
-                <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                <div className="mb-5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm font-semibold text-amber-300">
                   Time&apos;s up — test closed automatically.
                 </div>
               ) : (
-                <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+                <div className="mb-5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-300">
                   You have completed the test in{" "}
                   {formatDuration(currentResult.elapsed_seconds ?? 0)}.
                 </div>
               )}
 
-              <div className="rounded-2xl bg-slate-950 p-5 text-white sm:p-6">
+              <div className="rounded-2xl border border-[#2C2C34] bg-[#0E0E10] p-5 text-[#F4F4F5] sm:p-6">
                 <div className="flex flex-wrap items-center gap-4">
-                  <span className="grid size-16 place-items-center rounded-2xl bg-white/10 text-2xl font-bold">
+                  <span className="grid size-16 place-items-center rounded-2xl border border-[#2C2C34] bg-[#1C1C21] text-2xl font-bold">
                     {currentResult.grade ?? "—"}
                   </span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-200">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#C4B5FD]">
                       {currentResult.target_exam} · {currentResult.subject_tag}
                     </p>
                     <p className="mt-1 text-3xl font-semibold">
                       {Math.round(currentResult.score_pct ?? 0)}%
                     </p>
-                    <p className="mt-1 text-xs text-slate-300">
+                    <p className="mt-1 text-xs text-[#9CA3AF]">
                       {currentResult.question_count} questions · completed{" "}
                       {currentResult.completed_at
                         ? formatDate(currentResult.completed_at)
@@ -855,34 +855,34 @@ export function ExamPrepWorkspace() {
                   <Trophy size={22} className="ml-auto text-amber-300" />
                 </div>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                  <section className="rounded-xl bg-white/10 p-3">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-rose-200">
+                  <section className="rounded-xl border border-red-500/20 bg-red-500/10 p-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-red-300">
                       Weak points
                     </h3>
                     {currentResult.weak_points.length ? (
-                      <ul className="mt-2 space-y-1.5 text-xs leading-5 text-slate-100">
+                      <ul className="mt-2 space-y-1.5 text-xs leading-5 text-[#F4F4F5]">
                         {currentResult.weak_points.map((point) => (
                           <li key={point}>• {point}</li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-2 text-xs text-slate-300">
+                      <p className="mt-2 text-xs text-[#D4D4D8]">
                         No weak points identified. Keep practising to maintain recall.
                       </p>
                     )}
                   </section>
-                  <section className="rounded-xl bg-white/10 p-3">
-                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-blue-200">
+                  <section className="rounded-xl border border-[#6366F1]/20 bg-[#222338] p-3">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-[#C4B5FD]">
                       Focus areas
                     </h3>
                     {currentResult.focus_areas.length ? (
-                      <ul className="mt-2 space-y-1.5 text-xs leading-5 text-slate-100">
+                      <ul className="mt-2 space-y-1.5 text-xs leading-5 text-[#F4F4F5]">
                         {currentResult.focus_areas.map((area) => (
                           <li key={area}>• {area}</li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-2 text-xs text-slate-300">
+                      <p className="mt-2 text-xs text-[#D4D4D8]">
                         Continue with a more advanced question set.
                       </p>
                     )}
@@ -891,7 +891,7 @@ export function ExamPrepWorkspace() {
               </div>
 
               <div className="mt-5">
-                <h3 className="mb-3 text-sm font-semibold text-slate-900">
+                <h3 className="mb-3 text-sm font-semibold text-[#F4F4F5]">
                   Question-by-question review
                 </h3>
                 <div className="space-y-3">
@@ -920,7 +920,7 @@ export function ExamPrepWorkspace() {
                     const draftError = clearExamAnswerDraft();
                     if (draftError) setError(draftError);
                   }}
-                  className="mt-5 text-xs font-semibold text-blue-700 hover:text-blue-900"
+                  className="mt-5 text-xs font-semibold text-[#A5A8FF] hover:text-[#C4B5FD]"
                 >
                   Prepare another test
                 </button>
@@ -929,17 +929,17 @@ export function ExamPrepWorkspace() {
           ) : (
             <div className="grid min-h-[470px] place-items-center text-center">
               <div className="max-w-md">
-                <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-700">
+                <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#222338] text-[#A5A8FF]">
                   {loading ? (
                     <LoaderCircle size={22} className="animate-spin" />
                   ) : (
                     <BookOpenCheck size={22} />
                   )}
                 </span>
-                <h2 className="mt-4 text-base font-semibold text-slate-900">
+                <h2 className="mt-4 text-base font-semibold text-[#F4F4F5]">
                   {loading ? "Loading your exam prep…" : "Ready when you are"}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
+                <p className="mt-2 text-sm leading-6 text-[#9CA3AF]">
                   Choose an exam and subject, attach any study materials, then start a timed test.
                   Your completed attempts are saved here and in History.
                 </p>
@@ -949,22 +949,22 @@ export function ExamPrepWorkspace() {
         </section>
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">Saved exam history</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <h2 className="text-sm font-semibold text-[#F4F4F5]">Saved exam history</h2>
+            <p className="mt-1 text-xs text-[#9CA3AF]">
               Completed attempts remain available when you change your exam or subject.
             </p>
           </div>
-          {loading && <LoaderCircle size={16} className="animate-spin text-slate-400" />}
+          {loading && <LoaderCircle size={16} className="animate-spin text-[#9CA3AF]" />}
         </div>
         {history.length ? (
           <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {history.map((item) => (
               <li
                 key={item.conversation_id}
-                className="flex items-center gap-3 rounded-xl border border-slate-100 p-3"
+                className="flex items-center gap-3 rounded-xl border border-[#27272A] bg-[#1C1C21] p-3"
               >
                 <button
                   type="button"
@@ -972,14 +972,14 @@ export function ExamPrepWorkspace() {
                   disabled={busy}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <span className="block truncate text-xs font-semibold text-slate-800">
+                  <span className="block truncate text-xs font-semibold text-[#F4F4F5]">
                     {item.target_exam} · {item.subject_tag}
                   </span>
-                  <span className="mt-1 block text-[11px] text-slate-500">
+                  <span className="mt-1 block text-[11px] text-[#9CA3AF]">
                     {item.grade} · {Math.round(item.score_pct ?? 0)}% ·{" "}
                     {item.question_count} questions
                   </span>
-                  <span className="mt-1 block text-[10px] text-slate-400">
+                  <span className="mt-1 block text-[10px] text-[#73737D]">
                     {formatDate(item.completed_at ?? item.created_at)}
                   </span>
                 </button>
@@ -989,7 +989,7 @@ export function ExamPrepWorkspace() {
                   disabled={removingAttemptId === item.conversation_id}
                   aria-label={`Delete ${item.target_exam} ${item.subject_tag} exam attempt`}
                   title="Delete saved attempt"
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-[#9CA3AF] hover:bg-red-500/15 hover:text-red-400 disabled:opacity-40"
                 >
                   {removingAttemptId === item.conversation_id ? (
                     <LoaderCircle size={15} className="animate-spin" />
@@ -1001,7 +1001,7 @@ export function ExamPrepWorkspace() {
             ))}
           </ul>
         ) : (
-          <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+          <p className="mt-4 rounded-xl border border-dashed border-[#2C2C34] bg-[#1C1C21] px-4 py-6 text-center text-xs text-[#9CA3AF]">
             Completed exam attempts will appear here.
           </p>
         )}

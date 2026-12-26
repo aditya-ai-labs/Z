@@ -21,4 +21,6 @@ class ConversationRead(BaseModel):
     user_id: uuid.UUID
     module_type: Literal["tutor", "interview", "exam"]
     title: str | None
+    mode: Literal["ai_tutor", "mock_interview", "exam_prep"]
     created_at: datetime
+    updated_at: datetime

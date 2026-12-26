@@ -29,6 +29,7 @@ class TelemetryBatchCreate(BaseModel):
 
 class ConversationEngagement(BaseModel):
     conversation_id: uuid.UUID
+    title: str
     total_messages_read: int
     average_scroll_depth_pct: float | None
     total_dwell_time_ms: int

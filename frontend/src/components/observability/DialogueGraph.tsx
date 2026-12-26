@@ -26,34 +26,34 @@ type MessageFlowNode = Node<MessageNodeData, "message">;
 function MessageNodeView({ data }: NodeProps<MessageFlowNode>) {
   return (
     <div
-      className={`w-52 rounded-xl border bg-white p-3 shadow-sm ${
-        data.selected ? "border-blue-500 ring-2 ring-blue-100" : "border-slate-200"
+      className={`w-52 rounded-xl border bg-[#161618] p-3 text-[#F4F4F5] shadow-sm ${
+        data.selected ? "border-[#6366F1] ring-2 ring-[#6366F1]/30" : "border-[#27272A]"
       }`}
     >
       <Handle
         id="target"
         type="target"
         position={Position.Left}
-        className="!h-2 !w-2 !border-2 !border-white !bg-slate-400"
+        className="!h-2 !w-2 !border-2 !border-[#161618] !bg-[#71717A]"
       />
       <div className="mb-2 flex items-center justify-between gap-2">
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
             data.role === "assistant"
-              ? "bg-blue-50 text-blue-700"
-              : "bg-amber-50 text-amber-700"
+              ? "bg-[#222338] text-[#A5A8FF]"
+              : "bg-amber-500/15 text-amber-300"
           }`}
         >
           {data.role}
         </span>
-        <span className="text-[10px] text-slate-400">depth {data.depth}</span>
+        <span className="text-[10px] text-[#9CA3AF]">depth {data.depth}</span>
       </div>
-      <p className="text-xs leading-5 text-slate-600">{data.excerpt}</p>
+      <p className="text-xs leading-5 text-[#D4D4D8]">{data.excerpt}</p>
       <Handle
         id="source"
         type="source"
         position={Position.Right}
-        className="!h-2 !w-2 !border-2 !border-white !bg-slate-400"
+        className="!h-2 !w-2 !border-2 !border-[#161618] !bg-[#71717A]"
       />
     </div>
   );
@@ -154,14 +154,14 @@ export function DialogueGraph({
 
   if (!messages.length) {
     return (
-      <div className="grid h-72 place-items-center rounded-2xl border border-dashed border-slate-200 text-sm text-slate-400">
+      <div className="grid h-72 place-items-center rounded-2xl border border-dashed border-[#2C2C34] bg-[#1C1C21] text-sm text-[#9CA3AF]">
         Messages will appear here as your dialogue grows.
       </div>
     );
   }
 
   return (
-    <div className="h-[420px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+    <div className="h-[420px] overflow-hidden rounded-2xl border border-[#27272A] bg-[#0E0E10]">
       <ReactFlow<MessageFlowNode, Edge>
         nodes={nodes}
         edges={edges}
@@ -174,12 +174,12 @@ export function DialogueGraph({
         elementsSelectable
         proOptions={{ hideAttribution: true }}
       >
-        <Background color="#cbd5e1" gap={22} />
+        <Background color="#3F3F46" gap={22} />
         <MiniMap
           pannable
           zoomable
           nodeColor={(node) =>
-            node.data.role === "assistant" ? "#3b82f6" : "#f59e0b"
+            node.data.role === "assistant" ? "#6366F1" : "#A855F7"
           }
         />
         <Controls />

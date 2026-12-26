@@ -21,6 +21,8 @@ class UserRead(BaseModel):
 
     id: uuid.UUID
     email: EmailStr
+    name: str
+    plan: str
     full_name: str | None
     target_exam: str | None
     created_at: datetime

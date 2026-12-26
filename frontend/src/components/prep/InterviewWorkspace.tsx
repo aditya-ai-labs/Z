@@ -118,19 +118,19 @@ function QuestionReview({
   answer?: InterviewMCQPractice["answers"][number];
 }) {
   return (
-    <article className="rounded-xl border border-slate-200 p-4">
-      <p className="text-xs font-semibold text-slate-800">{question.topic}</p>
-      <p className="mt-2 text-sm leading-6 text-slate-700">{question.prompt}</p>
+    <article className="rounded-xl border border-[#27272A] bg-[#1C1C21] p-4">
+      <p className="text-xs font-semibold text-[#F4F4F5]">{question.topic}</p>
+      <p className="mt-2 text-sm leading-6 text-[#E4E4E7]">{question.prompt}</p>
       <div className="mt-3 space-y-2">
         {question.options.map((option, index) => (
           <div
             key={`${question.id}-${index}`}
             className={`rounded-lg border px-3 py-2.5 text-xs ${
               question.correct_option === index
-                ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
                 : answer?.selected_option === index
-                  ? "border-rose-200 bg-rose-50 text-rose-800"
-                  : "border-slate-100 text-slate-600"
+                  ? "border-red-500/30 bg-red-500/10 text-red-300"
+                  : "border-[#2C2C34] bg-[#161618] text-[#D4D4D8]"
             }`}
           >
             <span className="mr-2 font-bold">{String.fromCharCode(65 + index)}.</span>
@@ -145,12 +145,12 @@ function QuestionReview({
         ))}
       </div>
       {answer && (
-        <p className="mt-3 text-xs leading-5 text-slate-600">
+        <p className="mt-3 text-xs leading-5 text-[#D4D4D8]">
           {answer.feedback} · Confidence: {answer.confidence}
         </p>
       )}
       {question.rationale && (
-        <p className="mt-2 text-xs leading-5 text-slate-500">{question.rationale}</p>
+        <p className="mt-2 text-xs leading-5 text-[#9CA3AF]">{question.rationale}</p>
       )}
     </article>
   );
@@ -418,36 +418,36 @@ export function InterviewWorkspace() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A5A8FF]">
           Practice room · 01
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F4F4F5]">
           Mock interview
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#9CA3AF]">
           Prepare with file-grounded multiple-choice questions, instant grading, and focused review.
         </p>
       </header>
 
       {error && (
-        <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
         </p>
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(270px,0.7fr)_minmax(0,1.3fr)]">
         <aside className="space-y-5">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5">
             <div className="flex items-center gap-2">
-              <FileUp size={17} className="text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900">Interview prep file</h2>
+              <FileUp size={17} className="text-[#A5A8FF]" />
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">Interview prep file</h2>
             </div>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
+            <p className="mt-2 text-xs leading-5 text-[#9CA3AF]">
               Upload a PDF, TXT, or Markdown resume/notes. When attached, questions are grounded only in this file.
             </p>
             {sourceFile ? (
-              <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2">
-                <span className="truncate text-xs font-medium text-blue-900" title={sourceFile.name}>
+              <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-[#6366F1]/25 bg-[#222338] px-3 py-2">
+                <span className="truncate text-xs font-medium text-[#E4E4E7]" title={sourceFile.name}>
                   {sourceFile.name}
                 </span>
                 <button
@@ -456,7 +456,7 @@ export function InterviewWorkspace() {
                   disabled={busy}
                   aria-label={`Remove ${sourceFile.name}`}
                   title="Remove uploaded prep file"
-                  className="grid size-6 shrink-0 place-items-center rounded-md text-blue-700 hover:bg-blue-100 disabled:opacity-40"
+                  className="grid size-6 shrink-0 place-items-center rounded-md text-[#A5A8FF] hover:bg-[#2C2C34] disabled:opacity-40"
                 >
                   {busy ? <LoaderCircle size={13} className="animate-spin" /> : <X size={14} />}
                 </button>
@@ -464,7 +464,7 @@ export function InterviewWorkspace() {
             ) : (
               <label
                 htmlFor="interview-prep-file"
-                className={`mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-3 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:bg-blue-50/50 ${
+                className={`mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#2C2C34] bg-[#1C1C21] px-3 py-3 text-xs font-semibold text-[#D4D4D8] hover:border-[#6366F1] hover:bg-[#23232A] ${
                   practice ? "pointer-events-none opacity-50" : ""
                 }`}
               >
@@ -473,7 +473,7 @@ export function InterviewWorkspace() {
               </label>
             )}
             {!sourceFile && (
-              <p className="mt-3 text-[11px] leading-5 text-amber-700">
+              <p className="mt-3 text-[11px] leading-5 text-amber-300">
                 No file attached: questions use general role knowledge only and will not search other documents.
               </p>
             )}
@@ -488,13 +488,13 @@ export function InterviewWorkspace() {
             />
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5">
             <div className="flex items-center gap-2">
-              <RefreshCw size={16} className="text-blue-600" />
-              <h2 className="text-sm font-semibold text-slate-900">Build a mock interview</h2>
+              <RefreshCw size={16} className="text-[#A5A8FF]" />
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">Build a mock interview</h2>
             </div>
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700">Target role</span>
+              <span className="mb-1.5 block text-xs font-semibold text-[#D4D4D8]">Target role</span>
               <input
                 required
                 minLength={2}
@@ -502,15 +502,15 @@ export function InterviewWorkspace() {
                 value={targetRole}
                 onChange={(event) => setTargetRole(event.target.value)}
                 placeholder="e.g. Backend engineer"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400"
+                className="w-full rounded-xl border border-[#2C2C34] bg-[#1C1C21] px-3 py-2.5 text-sm text-[#F4F4F5] outline-none placeholder:text-[#71717A] focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40"
               />
             </label>
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700">Number of questions</span>
+              <span className="mb-1.5 block text-xs font-semibold text-[#D4D4D8]">Number of questions</span>
               <select
                 value={questionCount}
                 onChange={(event) => setQuestionCount(Number(event.target.value))}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-400"
+                className="w-full rounded-xl border border-[#2C2C34] bg-[#1C1C21] px-3 py-2.5 text-sm text-[#F4F4F5] outline-none focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40"
               >
                 {Array.from({ length: 18 }, (_, index) => index + 3).map((count) => (
                   <option key={count} value={count}>{count} questions</option>
@@ -521,36 +521,36 @@ export function InterviewWorkspace() {
               type="button"
               onClick={() => void generate()}
               disabled={busy || loading || practice !== null || targetRole.trim().length < 2}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               {busy ? <LoaderCircle size={16} className="animate-spin" /> : <RefreshCw size={15} />}
               Generate MCQs
             </button>
-            <p className="mt-3 text-[11px] leading-5 text-slate-400">
+            <p className="mt-3 text-[11px] leading-5 text-[#9CA3AF]">
               Each question has four choices (A–D). Confidence ratings help identify topics that need more review.
             </p>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-slate-900">Saved history</h2>
+          <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5">
+            <h2 className="text-sm font-semibold text-[#F4F4F5]">Saved history</h2>
             {loading ? (
-              <p className="mt-3 text-xs text-slate-400">Loading saved sessions…</p>
+              <p className="mt-3 text-xs text-[#9CA3AF]">Loading saved sessions…</p>
             ) : history.length === 0 ? (
-              <p className="mt-3 text-xs leading-5 text-slate-400">Completed sessions will appear here.</p>
+              <p className="mt-3 text-xs leading-5 text-[#9CA3AF]">Completed sessions will appear here.</p>
             ) : (
               <ul className="mt-3 space-y-2">
                 {history.map((item) => (
-                  <li key={item.id} className="flex items-center gap-2 rounded-lg border border-slate-100 p-2.5">
+                  <li key={item.id} className="flex items-center gap-2 rounded-lg border border-[#27272A] bg-[#1C1C21] p-2.5">
                     <button
                       type="button"
                       onClick={() => void reviewHistory(item.id)}
                       disabled={busy}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <span className="block truncate text-xs font-semibold text-slate-800">
+                      <span className="block truncate text-xs font-semibold text-[#F4F4F5]">
                         {item.target_role || "Mock interview"}
                       </span>
-                      <span className="mt-1 block text-[10px] text-slate-500">
+                      <span className="mt-1 block text-[10px] text-[#9CA3AF]">
                         {item.grade} · {Math.round(item.score_pct ?? 0)}% · {item.question_count} questions
                       </span>
                     </button>
@@ -560,7 +560,7 @@ export function InterviewWorkspace() {
                       disabled={removingId === item.id}
                       aria-label={`Delete saved mock interview for ${item.target_role ?? "this role"}`}
                       title="Delete saved session"
-                      className="grid size-7 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                      className="grid size-7 shrink-0 place-items-center rounded-md text-[#9CA3AF] hover:bg-red-500/15 hover:text-red-400 disabled:opacity-40"
                     >
                       {removingId === item.id
                         ? <LoaderCircle size={14} className="animate-spin" />
@@ -573,12 +573,12 @@ export function InterviewWorkspace() {
           </section>
         </aside>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+        <section className="rounded-2xl border border-[#27272A] bg-[#161618] p-5 sm:p-7">
           {historyReview && (
             <button
               type="button"
               onClick={() => setHistoryReview(null)}
-              className="mb-4 text-xs font-semibold text-blue-700 hover:text-blue-900"
+              className="mb-4 text-xs font-semibold text-[#A5A8FF] hover:text-[#C4B5FD]"
             >
               Back to current practice
             </button>
@@ -586,42 +586,42 @@ export function InterviewWorkspace() {
 
           {activeReview ? (
             <div>
-              <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 pb-5">
-                <span className="grid size-14 place-items-center rounded-2xl bg-blue-50 text-xl font-bold text-blue-700">
+              <div className="flex flex-wrap items-center gap-3 border-b border-[#27272A] pb-5">
+                <span className="grid size-14 place-items-center rounded-2xl bg-[#222338] text-xl font-bold text-[#A5A8FF]">
                   {activeReview.grade ?? letterGrade(activeReview.score_pct ?? 0)}
                 </span>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#A5A8FF]">
                     {activeReview.target_role || "Mock interview"} · Overall score
                   </p>
-                  <p className="mt-1 text-2xl font-semibold text-slate-950">
+                  <p className="mt-1 text-2xl font-semibold text-[#F4F4F5]">
                     {Math.round(activeReview.score_pct ?? 0)}%
                   </p>
                 </div>
-                <BadgeCheck size={20} className="ml-auto text-emerald-600" />
+                <BadgeCheck size={20} className="ml-auto text-emerald-400" />
               </div>
               {activeReview.source_filename && (
-                <p className="mt-4 text-xs text-slate-500">Based on {activeReview.source_filename}</p>
+                <p className="mt-4 text-xs text-[#9CA3AF]">Based on {activeReview.source_filename}</p>
               )}
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <section className="rounded-xl bg-rose-50 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-rose-800">Weak points</h3>
+                <section className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-red-300">Weak points</h3>
                   {activeReview.weak_points.length ? (
-                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-rose-900">
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-red-200">
                       {activeReview.weak_points.map((point) => <li key={point}>{point}</li>)}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-xs text-rose-800">No weak points flagged. Keep practising to maintain recall.</p>
+                    <p className="mt-2 text-xs text-red-300">No weak points flagged. Keep practising to maintain recall.</p>
                   )}
                 </section>
-                <section className="rounded-xl bg-blue-50 p-4">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-blue-800">Focus areas</h3>
+                <section className="rounded-xl border border-[#6366F1]/20 bg-[#222338] p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[#C4B5FD]">Focus areas</h3>
                   {activeReview.focus_areas.length ? (
-                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-blue-900">
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-5 text-[#E4E4E7]">
                       {activeReview.focus_areas.map((area) => <li key={area}>{area}</li>)}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-xs text-blue-800">Continue with a more advanced question set.</p>
+                    <p className="mt-2 text-xs text-[#C4B5FD]">Continue with a more advanced question set.</p>
                   )}
                 </section>
               </div>
@@ -646,7 +646,7 @@ export function InterviewWorkspace() {
                     const draftError = clearInterviewAnswerDraft();
                     if (draftError) setError(draftError);
                   }}
-                  className="mt-5 text-xs font-semibold text-blue-700 hover:text-blue-900"
+                  className="mt-5 text-xs font-semibold text-[#A5A8FF] hover:text-[#C4B5FD]"
                 >
                   Start another mock interview
                 </button>
@@ -656,10 +656,10 @@ export function InterviewWorkspace() {
             <div>
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{practice.target_role}</p>
-                  <h2 className="mt-1 text-base font-semibold text-slate-900">Choose one answer for each question</h2>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#A5A8FF]">{practice.target_role}</p>
+                  <h2 className="mt-1 text-base font-semibold text-[#F4F4F5]">Choose one answer for each question</h2>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                <span className="rounded-full bg-[#1C1C21] px-2.5 py-1 text-[10px] font-semibold text-[#D4D4D8]">
                   {practice.questions.length} MCQs
                 </span>
               </div>
@@ -671,12 +671,12 @@ export function InterviewWorkspace() {
                 className="space-y-4"
               >
                 {practice.questions.map((question, questionIndex) => (
-                  <article key={question.id} className="rounded-xl border border-slate-200 p-4">
+                  <article key={question.id} className="rounded-xl border border-[#27272A] bg-[#1C1C21] p-4">
                     <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="text-xs font-semibold text-slate-800">
+                      <span className="text-xs font-semibold text-[#F4F4F5]">
                         {String(questionIndex + 1).padStart(2, "0")} · {question.topic}
                       </span>
-                      <label className="flex items-center gap-2 text-[10px] font-medium text-slate-500">
+                      <label className="flex items-center gap-2 text-[10px] font-medium text-[#9CA3AF]">
                         Confidence
                         <select
                           value={answers[question.id]?.confidence ?? "medium"}
@@ -687,7 +687,7 @@ export function InterviewWorkspace() {
                               confidence,
                             });
                           }}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px]"
+                          className="rounded-md border border-[#2C2C34] bg-[#1C1C21] px-2 py-1 text-[10px] text-[#F4F4F5] focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/40"
                         >
                           <option value="low">Low</option>
                           <option value="medium">Medium</option>
@@ -695,7 +695,7 @@ export function InterviewWorkspace() {
                         </select>
                       </label>
                     </div>
-                    <p className="text-sm leading-6 text-slate-700">{question.prompt}</p>
+                    <p className="text-sm leading-6 text-[#D4D4D8]">{question.prompt}</p>
                     <fieldset className="mt-3 space-y-2">
                       <legend className="sr-only">Choose an answer</legend>
                       {question.options.map((option, optionIndex) => (
@@ -703,8 +703,8 @@ export function InterviewWorkspace() {
                           key={`${question.id}-${optionIndex}`}
                           className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition ${
                             answers[question.id]?.option === optionIndex
-                              ? "border-blue-300 bg-blue-50 text-blue-900"
-                              : "border-slate-100 hover:border-slate-200"
+                              ? "border-[#6366F1]/50 bg-[#222338] text-[#F4F4F5]"
+                              : "border-[#2C2C34] bg-[#161618] text-[#D4D4D8] hover:border-[#3F3F46]"
                           }`}
                         >
                           <input
@@ -718,7 +718,7 @@ export function InterviewWorkspace() {
                                 confidence: answers[question.id]?.confidence ?? "medium",
                               })
                             }
-                            className="mt-0.5 accent-blue-600"
+                            className="mt-0.5 accent-[#8B5CF6]"
                           />
                           <span>
                             <strong className="mr-1">{String.fromCharCode(65 + optionIndex)}.</strong>
@@ -732,7 +732,7 @@ export function InterviewWorkspace() {
                 <button
                   type="submit"
                   disabled={busy || !allAnswered}
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
                 >
                   {busy ? <LoaderCircle size={16} className="animate-spin" /> : <BadgeCheck size={16} />}
                   Submit and see results
@@ -742,13 +742,13 @@ export function InterviewWorkspace() {
           ) : (
             <div className="grid min-h-80 place-items-center text-center">
               <div className="max-w-sm">
-                <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700">
+                <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-[#222338] text-[#A5A8FF]">
                   {loading ? <LoaderCircle size={20} className="animate-spin" /> : <BadgeCheck size={20} />}
                 </span>
-                <h2 className="mt-4 text-base font-semibold text-slate-900">
+                <h2 className="mt-4 text-base font-semibold text-[#F4F4F5]">
                   {loading ? "Restoring your practice…" : "Ready when you are"}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-500">
+                <p className="mt-2 text-sm leading-6 text-[#9CA3AF]">
                   Upload your interview notes, choose a target role and question count, then generate an MCQ-only practice set.
                 </p>
               </div>

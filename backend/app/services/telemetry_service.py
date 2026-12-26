@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Conversation, Message, TelemetryEvent
 from app.schemas.telemetry import TelemetryEventCreate
+from app.services.title_service import ensure_conversation_titles
 
 TELEMETRY_QUEUE = "telemetry:queue"
 TELEMETRY_BATCH_SIZE = 10
@@ -83,6 +84,14 @@ async def get_user_summary(
     *,
     user_id: uuid.UUID,
 ) -> dict[str, object]:
+    conversations = list(
+        (
+            await session.scalars(
+                select(Conversation).where(Conversation.user_id == user_id)
+            )
+        ).all()
+    )
+    await ensure_conversation_titles(session, conversations)
     total_messages = func.count(func.distinct(TelemetryEvent.message_id))
     average_scroll = func.avg(TelemetryEvent.scroll_depth_pct)
     total_dwell = func.coalesce(func.sum(TelemetryEvent.dwell_time_ms), 0)
@@ -105,6 +114,7 @@ async def get_user_summary(
         await session.execute(
             select(
                 Conversation.id.label("conversation_id"),
+                Conversation.title.label("title"),
                 func.count(func.distinct(TelemetryEvent.message_id)).label(
                     "total_messages_read"
                 ),
@@ -142,6 +152,7 @@ async def get_user_summary(
         "conversations": [
             {
                 "conversation_id": row.conversation_id,
+                "title": row.title or "New Chat",
                 "total_messages_read": int(row.total_messages_read or 0),
                 "average_scroll_depth_pct": (
                     float(row.average_scroll_depth_pct)

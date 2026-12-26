@@ -21,3 +21,11 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+    @property
+    def name(self) -> str:
+        return self.full_name or self.email.split("@", 1)[0]
+
+    @property
+    def plan(self) -> str:
+        return "Free Plan"

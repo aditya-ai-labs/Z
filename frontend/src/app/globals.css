@@ -3,9 +3,9 @@
 @plugin "@tailwindcss/typography";
 
 :root {
-  color-scheme: light;
-  background: #f6f8fc;
-  color: #0f172a;
+  color-scheme: dark;
+  background: #0e0e10;
+  color: #f4f4f5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -17,14 +17,31 @@ body {
 
 body {
   margin: 0;
-  background: #f6f8fc;
+  background: #0e0e10;
 }
 
 ::selection {
-  background: #dbeafe;
-  color: #1e3a8a;
+  background: #38386b;
+  color: #f4f4f5;
 }
 
 .react-flow__attribution {
   display: none;
+}
+
+.react-flow__controls,
+.react-flow__minimap {
+  border: 1px solid #27272a;
+  background: #161618;
+}
+
+.react-flow__controls-button {
+  border-bottom: 1px solid #27272a;
+  background: #161618;
+  fill: #d4d4d8;
+  color: #d4d4d8;
+}
+
+.react-flow__controls-button:hover {
+  background: #23232a;
 }

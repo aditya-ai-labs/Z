@@ -51,12 +51,12 @@ function StatCard({
   icon: typeof Activity;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="mb-3 flex items-center justify-between text-slate-400">
+    <div className="rounded-2xl border border-[#27272A] bg-[#161618] p-4">
+      <div className="mb-3 flex items-center justify-between text-[#9CA3AF]">
         <span className="text-[11px] font-semibold uppercase tracking-wider">{label}</span>
         <Icon size={16} />
       </div>
-      <p className="text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+      <p className="text-2xl font-semibold tracking-tight text-[#F4F4F5]">{value}</p>
     </div>
   );
 }
@@ -103,15 +103,15 @@ export function AnalyticsPanel({
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(250px,0.8fr)]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="rounded-2xl border border-[#27272A] bg-[#161618] p-4">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Dialogue graph</h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <h2 className="text-sm font-semibold text-[#F4F4F5]">Dialogue graph</h2>
+              <p className="mt-1 text-xs text-[#9CA3AF]">
                 Select a node to inspect its branch depth and reading engagement.
               </p>
             </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            <span className="rounded-full bg-[#1C1C21] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#9CA3AF]">
               {messages.length} nodes
             </span>
           </div>
@@ -122,31 +122,31 @@ export function AnalyticsPanel({
           />
         </div>
 
-        <aside className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+        <aside className="rounded-2xl border border-[#27272A] bg-[#161618] p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9CA3AF]">
             Selected message
           </p>
           {selectedMessage ? (
             <>
               <div className="mt-3 flex items-center justify-between">
-                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold capitalize text-blue-700">
+                <span className="rounded-full bg-[#222338] px-2.5 py-1 text-xs font-semibold capitalize text-[#A5A8FF]">
                   {selectedMessage.role}
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[#9CA3AF]">
                   depth {branchDepth(messages, selectedMessage.id)}
                 </span>
               </div>
-              <p className="mt-4 line-clamp-5 text-sm leading-6 text-slate-600">
+              <p className="mt-4 line-clamp-5 text-sm leading-6 text-[#D4D4D8]">
                 {selectedMessage.content}
               </p>
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <p className="mb-3 text-xs font-semibold text-slate-700">
+              <div className="mt-5 border-t border-[#27272A] pt-4">
+                <p className="mb-3 text-xs font-semibold text-[#E4E4E7]">
                   {selectedLive ? "This message · live" : "Conversation engagement"}
                 </p>
                 <dl className="space-y-2.5 text-xs">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Scroll depth</dt>
-                    <dd className="font-semibold text-slate-800">
+                    <dt className="text-[#9CA3AF]">Scroll depth</dt>
+                    <dd className="font-semibold text-[#F4F4F5]">
                       {percentage(
                         displayedMetrics && "scroll_depth_pct" in displayedMetrics
                           ? displayedMetrics.scroll_depth_pct
@@ -155,8 +155,8 @@ export function AnalyticsPanel({
                     </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt className="text-slate-500">Dwell time</dt>
-                    <dd className="font-semibold text-slate-800">
+                    <dt className="text-[#9CA3AF]">Dwell time</dt>
+                    <dd className="font-semibold text-[#F4F4F5]">
                       {duration(
                         displayedMetrics && "dwell_time_ms" in displayedMetrics
                           ? displayedMetrics.dwell_time_ms
@@ -165,7 +165,7 @@ export function AnalyticsPanel({
                     </dd>
                   </div>
                   {!selectedLive && (
-                    <p className="pt-1 text-[11px] leading-5 text-slate-400">
+                    <p className="pt-1 text-[11px] leading-5 text-[#9CA3AF]">
                       Historical metrics are available at conversation level from the API.
                     </p>
                   )}
@@ -173,35 +173,39 @@ export function AnalyticsPanel({
               </div>
             </>
           ) : (
-            <p className="mt-4 text-sm leading-6 text-slate-500">
+            <p className="mt-4 text-sm leading-6 text-[#9CA3AF]">
               Select a message in the graph to view its engagement.
             </p>
           )}
         </aside>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-slate-900">Conversation breakdown</h2>
-        <div className="mt-3 divide-y divide-slate-100">
+      <div className="rounded-2xl border border-[#27272A] bg-[#161618] p-4">
+        <h2 className="text-sm font-semibold text-[#F4F4F5]">Conversation breakdown</h2>
+        <div className="mt-3 divide-y divide-[#27272A]">
           {(summary?.conversations ?? []).map((item) => (
             <div
               key={item.conversation_id}
               className="grid grid-cols-2 gap-3 py-3 text-xs sm:grid-cols-4"
             >
-              <span className="truncate font-medium text-slate-600">
-                {item.conversation_id === conversationId ? "Current chat" : item.conversation_id.slice(0, 8)}
+              <span
+                className="truncate font-medium text-[#D4D4D8]"
+                title={item.conversation_id}
+              >
+                {item.conversation_id === conversationId ? "Current · " : ""}
+                {item.title}
               </span>
-              <span className="text-slate-500">{item.total_messages_read} messages read</span>
-              <span className="text-slate-500">
+              <span className="text-[#9CA3AF]">{item.total_messages_read} messages read</span>
+              <span className="text-[#9CA3AF]">
                 {percentage(item.average_scroll_depth_pct)} avg. scroll
               </span>
-              <span className="text-slate-500">
+              <span className="text-[#9CA3AF]">
                 {duration(item.total_dwell_time_ms)} · {percentage(item.followup_click_rate * 100)} clicks
               </span>
             </div>
           ))}
           {!summary?.conversations.length && (
-            <p className="py-4 text-xs text-slate-400">No recorded reading events yet.</p>
+            <p className="py-4 text-xs text-[#9CA3AF]">No recorded reading events yet.</p>
           )}
         </div>
       </div>

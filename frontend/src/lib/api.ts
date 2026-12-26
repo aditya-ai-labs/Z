@@ -11,9 +11,49 @@ export type MessageRole = "user" | "assistant" | "system";
 export interface User {
   id: string;
   email: string;
+  name: string;
+  plan: string;
   full_name: string | null;
   target_exam: string | null;
   created_at: string;
+}
+
+export type ChatMode = "ai_tutor" | "mock_interview" | "exam_prep";
+export type ChatGroup = "Today" | "Yesterday" | "Previous 7 Days" | "Older";
+
+export interface SidebarChat {
+  id: string;
+  title: string;
+  mode: ChatMode;
+  updated_at: string;
+  group: ChatGroup;
+}
+
+export interface InsightActivity {
+  title: string;
+  mode: ChatMode;
+  score: number | null;
+  timestamp: string;
+}
+
+export interface WeakTopic {
+  topic: string;
+  accuracy_pct: number;
+  attempts: number;
+}
+
+export interface Insights {
+  total_chats: number;
+  total_messages: number;
+  study_streak_days: number;
+  mock_interviews_completed: number;
+  avg_mock_score: number;
+  exams_completed: number;
+  avg_exam_accuracy: number;
+  activity_by_mode: Record<ChatMode, number>;
+  recent_activity: InsightActivity[];
+  weak_topics: WeakTopic[];
+  response_sentiment: ResponseSentiment;
 }
 
 export interface Conversation {
@@ -29,12 +69,35 @@ export interface ConversationUpdate {
 }
 
 export interface Citation {
-  chunk_id: string;
-  document_id: string;
+  chunk_id?: string;
+  document_id?: string;
   title: string;
-  subject_tag: string | null;
-  chunk_index: number;
-  similarity: number;
+  subject_tag?: string | null;
+  chunk_index?: number;
+  similarity?: number;
+  source_type?: "past_chat" | "web";
+  message_id?: string;
+}
+
+export type FeedbackSentiment = "sad" | "neutral" | "happy";
+
+export interface ResponseSentimentCount {
+  count: number;
+  percentage: number;
+}
+
+export interface LowerRating {
+  name: string;
+  count: number;
+  low_rating_percentage: number;
+}
+
+export interface ResponseSentiment {
+  happy: ResponseSentimentCount;
+  neutral: ResponseSentimentCount;
+  sad: ResponseSentimentCount;
+  lower_rated_modes: LowerRating[];
+  lower_rated_topics: LowerRating[];
 }
 
 export interface ConversationMessage {
@@ -45,6 +108,11 @@ export interface ConversationMessage {
   content: string;
   citations: Citation[];
   created_at: string;
+  needs_fallback_permission: boolean;
+  original_query: string | null;
+  sources_used: string[];
+  source_urls: { title: string; url: string }[];
+  feedback_sentiment: FeedbackSentiment | null;
 }
 
 export interface SyllabusDocument {
@@ -74,6 +142,7 @@ export interface TelemetryEvent {
 
 export interface ConversationEngagement {
   conversation_id: string;
+  title: string;
   total_messages_read: number;
   average_scroll_depth_pct: number | null;
   total_dwell_time_ms: number;
@@ -224,6 +293,10 @@ export interface StreamComplete {
   user_message_id: string;
   assistant_message_id: string;
   citations: Citation[];
+  needs_fallback_permission: boolean;
+  original_query: string | null;
+  sources_used: string[];
+  source_urls: { title: string; url: string }[];
 }
 
 export class ApiError extends Error {
@@ -360,6 +433,43 @@ export const api = {
       request<ConversationMessage[]>(
         `/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/tree`,
       ),
+  },
+  chats: {
+    list: (search = "") => {
+      const query = search ? `?search=${encodeURIComponent(search)}` : "";
+      return request<SidebarChat[]>(`/api/v1/chats${query}`);
+    },
+    create: (input: { mode: ChatMode; title?: string }) =>
+      request<SidebarChat>("/api/v1/chats", {
+        method: "POST",
+        body: jsonBody(input),
+      }),
+    rename: (chatId: string, title: string) =>
+      request<SidebarChat>(
+        `/api/v1/chats/${encodeURIComponent(chatId)}`,
+        { method: "PATCH", body: jsonBody({ title }) },
+      ),
+    remove: (chatId: string) =>
+      request<void>(`/api/v1/chats/${encodeURIComponent(chatId)}`, {
+        method: "DELETE",
+      }),
+  },
+  insights: {
+    get: () => request<Insights>("/api/v1/insights"),
+  },
+  messages: {
+    feedback: (messageId: string, sentiment: FeedbackSentiment) =>
+      request<{
+        message_id: string;
+        conversation_id: string;
+        sentiment: FeedbackSentiment;
+        mode: ChatMode;
+        topic: string | null;
+        created_at: string;
+      }>(`/api/v1/messages/${encodeURIComponent(messageId)}/feedback`, {
+        method: "POST",
+        body: jsonBody({ sentiment }),
+      }),
   },
   rag: {
     upload: (file: File, subjectTag: string, conversationId: string) => {
@@ -530,7 +640,12 @@ export const api = {
 
 export async function streamChat(
   conversationId: string,
-  input: { content: string; parent_id?: string | null; subject_tag?: string },
+  input: {
+    content: string;
+    parent_id?: string | null;
+    subject_tag?: string;
+    allow_smart_search?: boolean;
+  },
   onToken: (token: string) => void,
 ): Promise<StreamComplete> {
   const headers = new Headers({ "Content-Type": "application/json" });

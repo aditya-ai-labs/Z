@@ -13,7 +13,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.main import app
 from app.models import DocChunk, Document, User
 from app.services.gemini_client import GeminiServiceError
-from app.services.chat_service import generate_conversation_title
+from app.services.title_service import generate_chat_title
 from app.services.rag_service import search_chunks, split_text
 
 
@@ -93,15 +93,20 @@ class Milestone3UnitTests(unittest.TestCase):
 
 
 class ConversationTitleTests(unittest.IsolatedAsyncioTestCase):
-    async def test_title_generation_falls_back_to_prompt_preview(self) -> None:
-        prompt = "Explain how derivatives work in introductory calculus."
+    async def test_title_generation_falls_back_to_three_to_six_words(self) -> None:
+        prompts = [
+            "Explain how derivatives work in introductory calculus.",
+            "Show the chain rule with a worked example.",
+        ]
         with patch(
-            "app.services.chat_service.create_gemini_client",
+            "app.services.title_service.create_gemini_client",
             side_effect=GeminiServiceError("Gemini is unavailable."),
         ):
-            title = await generate_conversation_title(prompt)
+            title = await generate_chat_title(prompts)
 
-        self.assertEqual(title, f"{prompt[:42].rstrip()}...")
+        self.assertGreaterEqual(len(title.split()), 3)
+        self.assertLessEqual(len(title.split()), 6)
+        self.assertFalse(title.endswith((".", "!", "?", "'", '"')))
 
 
 class Milestone3RagUnitTests(unittest.IsolatedAsyncioTestCase):
@@ -186,6 +191,7 @@ class Milestone3IntegrationTests(unittest.IsolatedAsyncioTestCase):
         history: list[object],
         user_content: str,
         retrieved_chunks: list[dict[str, object]],
+        adaptation_needed: bool = False,
     ):
         self.assertTrue(user_content)
         self.assertTrue(retrieved_chunks)
@@ -199,6 +205,7 @@ class Milestone3IntegrationTests(unittest.IsolatedAsyncioTestCase):
         history: list[object],
         user_content: str,
         retrieved_chunks: list[dict[str, object]],
+        adaptation_needed: bool = False,
     ):
         self.assertTrue(history)
         self.assertTrue(user_content)
@@ -359,15 +366,11 @@ class Milestone3IntegrationTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(invalid_parent.status_code, 404)
 
-        with patch(
-            "app.api.v1.chat.generate_conversation_title",
-            new=AsyncMock(return_value="Understanding Calculus Limits"),
-        ):
-            first_stream = await self.client.post(
-                f"/api/v1/chat/conversations/{conversation_id}/stream",
-                headers=headers,
-                json={"content": "Explain limits.", "subject_tag": "mathematics"},
-            )
+        first_stream = await self.client.post(
+            f"/api/v1/chat/conversations/{conversation_id}/stream",
+            headers=headers,
+            json={"content": "Explain limits.", "subject_tag": "mathematics"},
+        )
         self.assertEqual(first_stream.status_code, 200, first_stream.text)
         self.assertIn("text/event-stream", first_stream.headers["content-type"])
         first_done = done_payload(first_stream.text)
@@ -379,7 +382,7 @@ class Milestone3IntegrationTests(unittest.IsolatedAsyncioTestCase):
         titled_conversation = next(
             item for item in titled_conversations.json() if item["id"] == conversation_id
         )
-        self.assertEqual(titled_conversation["title"], "Understanding Calculus Limits")
+        self.assertEqual(titled_conversation["title"], "Study dialogue")
         title_update = await self.client.patch(
             f"/api/v1/chat/conversations/{conversation_id}",
             headers=headers,
